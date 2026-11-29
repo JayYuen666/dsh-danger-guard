@@ -21,6 +21,7 @@
 // `node:path` 留在这里只做**字符串/路径拼接**活：它不碰 fs，因此不携带
 // "本地盘就是执行世界"那层假定。
 import path from "node:path";
+import { isPathInside } from "@jayyuen66/dsh-plugin-shared/tool";
 import type { PathApi } from "./path-format.ts";
 import { fillTemplate } from "./messages.ts";
 import type { DangerGuardMessages } from "./messages.ts";
@@ -377,32 +378,18 @@ async function scanOneFile(ctx: ScanCtx, item: ScanItem): Promise<boolean> {
  * 全用字符串切分，不 import `node:path`（本文件不假定本地盘，见文件头）。
  */
 /**
- * `path` 是否就是 `root` 或落在它之下（照官方 `workspace-changes/src/paths.ts` 的 `isInside`）。
+ * `path` 是否就是 `root` 或落在它之下（判据本体已收进 shared `lib/path-scope`）。
  *
- * 判"某一级在不在 root 之下"不能拼前缀：分隔符在 Windows 上是 `\\`，写死 `/` 会让
- * `startsWith` 永远不成立，整条层级链被丢空、扫描退化成从根平坦跑一遍。
+ * 该判据的失效方向是不安全的（"沙箱盖不住"误判为真 ⇒ 灾难删除让路），所以 shared 版本
+ * 把 `..cache`、Windows 分隔符与跨盘符绝对 rel 三个边界固定成同一条不变式；本文件只负责
+ * 把注入的 `pathApi` 传进去，不再留第二份实现。
  *
  * @param root      绝对目录。
  * @param candidate 待判的绝对路径。
  * @returns 自身与所有后代为 true。
  */
-
-function isInside(pathApi: PathApi, root: string, candidate: string): boolean {
-  // 包含性判据**吃注入的路径实现**，不读宿主平台。
-  //
-  // 为什么不直接 `path.relative`：它按宿主平台解释分隔符，于是 macOS 上拿到 Windows 串
-  // （`C:\\w\\proj`）时把 `\\` 当普通字符，包含性永远不成立 —— 这类失败只有 Windows runner
-  // 能发现。注入之后，同一份逻辑在 macOS 上就能用 `path.win32` 验证（见测试）。
-  //
-  // 为什么不用"把 `\\` 一律替换成 `/`"那种写法：那假设了 `\\` 永远是分隔符，
-  // 而在 POSIX 上它是**合法文件名字符**。交给 `pathApi` 判，这个假设就不存在。
-  const rel = pathApi.relative(root, candidate);
-  // ⚠ 判"是否上跳出根"必须比**路径组件边界**，不能只看 `rel.startsWith("..")`：
-  // `relative()` 对根内名为 `..cache` 的目录返回 `..cache`，那个前缀判断会把它误判成
-  // "跑到根外面" —— 方向是**放行**（"沙箱盖不住"为真 ⇒ 灾难删除让路给同样管不了它的沙箱）。
-  return (
-    rel === "" || (rel !== ".." && !rel.startsWith(`..${pathApi.sep}`) && !pathApi.isAbsolute(rel))
-  );
+export function isInside(pathApi: PathApi, root: string, candidate: string): boolean {
+  return isPathInside(root, candidate, pathApi);
 }
 
 /** 平台无关的 `dirname`：认两种分隔符，但**保留原串的分隔符形态**。

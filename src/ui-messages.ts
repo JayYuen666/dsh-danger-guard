@@ -9,15 +9,13 @@
 // `{tools}`/`{chars}` 占位 + 官方 Translate 的 params 填（占位符集合两语一致由测试比对）。
 // host 半回给模型的拒绝理由是另一份字典（lib/messages.ts）——那边没有官方 i18n 面。
 import type { TranslateNS as OfficialTranslateNS } from "@deepseek-ai/dsh-client-ui-slots";
-import type { MessagesCatalog } from "@jayyuen66/dsh-plugin-shared/lib/locale";
+import type { MessagesCatalog } from "@jayyuen66/dsh-plugin-shared/client";
 
 /** 本包设置卡产出的全部界面文案。 */
 export interface UiMessages {
   /** 卡片标题（设置页插件列表里的那一行）。 */
   readonly cardTitle: string;
-  /** 卡片副标题：一句话说明本包做什么。 */
-  readonly cardDescription: string;
-  /** 作用域只读（非 loopback 页面）时的状态条文本。 */
+  /** 「拦截」小节的标题。 */
   readonly blockSection: string;
   /// 表单小节标题旁的字段计数徽章（{count} 为字段数）。
   readonly fieldCount: string;
@@ -27,6 +25,7 @@ export interface UiMessages {
   readonly unitChars: string;
   readonly outOfRange: string;
   readonly dirtyCount: string;
+  /** 作用域只读（非 loopback 页面）时的状态条文本。 */
   readonly statusReadOnly: string;
   /** 有未保存改动时的状态条文本。 */
   readonly statusDirty: string;
@@ -119,10 +118,10 @@ export interface UiMessages {
 
 /**
  * 本包的文案命名空间 merge 进官方的 `LocaleNamespaceMap`（installed
- * `dsh-client-ui-slots/lib/types/index.d.ts:23-30`「Dictionary owners extend via declaration
+ * `dsh-client-ui-slots/lib/types/index.d.ts`「Dictionary owners extend via declaration
  * merging (exactly like SlotMap)」）。这不是可选的美化：不 merge 时
  * `ctx.locale.bind(NS)` 只能落到官方那条**未类型化**重载（installed
- * `dsh-client-locale/lib/types/client/index.d.ts:226`），返回 `Translate<string>`，而卡片
+ * `dsh-client-locale/lib/types/client/index.d.ts`），返回 `Translate<string>`，而卡片
  * 要的是键集收窄的 `t`，于是本地只好自己声明一个官方给不出的函数形状。
  * 本包程序里实测到的红字（把键收窄的 `t` 投影回官方宿主服务 `LocaleRuntime['bind']`，
  * 也就是那条未类型化重载跟着进目标类型时）：
@@ -132,7 +131,7 @@ export interface UiMessages {
  *     … Type 'string' is not assignable to type 'LocaleKeysOf<"danger-guard">'.
  * 即：**没有任何单一实现能同时满足官方那两条重载**，所以 ClientCtx.locale 只能投影
  * 类型化那一条。merge 之后键集由官方 `TranslateNS<NS>` 表达，`t("拼错的键")` 在编译期红，
- * register 也走官方类型化那条（同文件 :199，字典参数 `Record<BuiltInLocaleId,
+ * register 也走官方类型化那条（同文件的类型化重载，字典参数 `Record<BuiltInLocaleId,
  * LocaleDictOf<N>>`）。
  * ⚠ 表键必须是字面量（interface 键位不接受计算属性），故下面的等式常量把它与
  * client-entry.ts 的 `NS` 钉在编译期：两边哪天分叉，那一位就红。
@@ -162,8 +161,8 @@ export type LocaleNs = typeof LOCALE_NS_KEY;
 
 /**
  * 卡片取文案的函数形状：官方 `TranslateNS<N>`（installed `dsh-client-ui-slots/lib/types/
- * index.d.ts:67` `= Translate<LocaleKeysOf<N>>`，而 `Translate<K> = (key: K, params?) =>
- * string`，同文件 :45）——键集就是上面 merge 的 `keyof UiMessages`（外加官方 `common`
+ * index.d.ts` `= Translate<LocaleKeysOf<N>>`，而 `Translate<K> = (key: K, params?) =>
+ * string`，同文件）——键集就是上面 merge 的 `keyof UiMessages`（外加官方 `common`
  * 命名空间的共享词表，`LocaleKeysOf` 的查找链在 miss 之后会 consult 它），函数类型完全归
  * 官方，本地不再声明。
  */
@@ -172,8 +171,6 @@ export type Translate = OfficialTranslateNS<typeof LOCALE_NS_KEY>;
 export const UI_MESSAGES: MessagesCatalog<UiMessages> = {
   zh: {
     cardTitle: "danger-guard 危险拦截",
-    cardDescription:
-      "危险命令物理拦截（git 钩子绕过/灾难删除/下载即执行/长驻 dev server/密钥编辑）+ 首次编辑事实强制门（ECC gateguard 移植）",
     blockSection: "拦截",
     fieldCount: "{count} 字段",
     judgeSection: "判定与放行",
@@ -201,7 +198,8 @@ export const UI_MESSAGES: MessagesCatalog<UiMessages> = {
     statsLabel: "判定耗时采集",
     statsHint:
       "把每次判定的耗时与输入规模攒成一行滚动摘要（每 200 次一条，只进宿主日志），并在装了 " +
-      "lesson-loop 时随 `judge-cost` 各发一条 pass——样本只有面名/毫秒/字符数，不含命令原文与路径。" +
+      "lesson-loop 时随 `judge-cost` 各发一条 pass——成本字段只有面名/毫秒/字符数，载荷另带 cwd 与会话 id，" +
+      "不含命令原文与被判定目标的路径。" +
       "用途是给「输入长度上限该不该调」拿真实分布；关掉只是不再看分布，判定一字不变",
     maxDeniesLabel: "放行次数（强校验防死锁）",
     maxDeniesHint:
@@ -249,8 +247,6 @@ export const UI_MESSAGES: MessagesCatalog<UiMessages> = {
   },
   en: {
     cardTitle: "danger-guard danger block",
-    cardDescription:
-      "Physical blocking of dangerous commands (git hook bypass / catastrophic delete / download-and-run / long-running dev server / secret edits) + first-edit fact gate (ported from ECC gateguard)",
     blockSection: "Blocking",
     fieldCount: "{count} fields",
     judgeSection: "Judgment and release",
@@ -279,7 +275,8 @@ export const UI_MESSAGES: MessagesCatalog<UiMessages> = {
     statsHint:
       "Folds each verdict's duration and input size into one rolling summary line (every 200 verdicts, " +
       "host log only); with lesson-loop installed it also sends one `judge-cost` pass per verdict - the " +
-      "sample carries face / milliseconds / character count only, never the command text or a path. " +
+      "cost fields are face / milliseconds / character count; the pass also carries cwd and the session id, " +
+      "never the command text or the judged target's path. " +
       "It exists so the question 'should the input length cap move' gets answered from a real " +
       "distribution; switching it off hides the numbers and changes no verdict",
     maxDeniesLabel: "Release quota (deadlock guard for the fact gate)",

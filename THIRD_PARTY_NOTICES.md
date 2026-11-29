@@ -125,7 +125,7 @@ SOFTWARE.
 （与 `brandNumber` 同族）。同样落 `peerDependencies`，产物里保持裸说明符；外部化清单
 由 shared 的 `buildHostEntries` 从 `dependencies` ∪ `peerDependencies` 折出，而
 `test/build-host.test.ts` 另有一条**结构性**断言钉住"依赖表里的包一个都没被内联"
-（看 chunk 的 `moduleIds`，不看函数名 —— 产物开了 minify，内联体里的标识符会被 mangle）。
+（看构建报告交回的 `inlinedModules` 清单，不看函数名 —— 产物开了 minify，内联体里的标识符会被 mangle）。
 
 `zod` 由 `lib/tool-ledger.ts`（其 `stateSchema`）与设置卡的 `src/stats-reader.ts`（快照形状守卫）
 以值引入，同样只能是运行期依赖；client 产物按宿主的 `PLATFORM_MODULES` 保持 `require("zod")`

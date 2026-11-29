@@ -10,7 +10,7 @@
 /** 一份可读的判定统计快照：跨 Remote 边界只能是 JSON，键一律是字符串，值一律是数字。
  *  **生产侧必须只写有限非负整数**：`NaN`/`Infinity` 在类型上放得过、却不是合法 JSON
  *  数值，序列化会变 `null`。消费侧的守卫在 `src/stats-reader.ts` 的
- *  `STATS_SNAPSHOT_SCHEMA`（`z.number().int().nonnegative()`），计数新增写入点时
+ *  `STATS_SNAPSHOT_SCHEMA`（`z.int().nonnegative()`），计数新增写入点时
  *  不要破坏这条约定。 */
 export interface StatsSnapshot {
   /** 判定次数（按这一类：`bash` / `secret`；面名由调用点的 `JudgeCost` 给出）。 */

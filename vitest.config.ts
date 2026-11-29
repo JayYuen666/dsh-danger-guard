@@ -1,6 +1,7 @@
 import path from "node:path";
 import { createRequire } from "node:module";
 import { defineConfig } from "vitest/config";
+import { parseAst } from "rolldown/parseAst";
 import { definePackageConfig } from "@jayyuen66/dsh-plugin-shared/config/vitest.base";
 import { viteDecorators } from "@jayyuen66/dsh-plugin-shared/lib/decorator-lowering";
 
@@ -11,15 +12,16 @@ const tscEntry = path.join(
   "tsc",
 );
 
+/** 装饰器门槛用的解析器：注入本仓的 rolldown parseAst（shared 不声明 rolldown 依赖）。 */
+const parseSource = (code: string, id: string): ReturnType<typeof parseAst> =>
+  parseAst(code, { lang: "ts" }, id);
+
 // 公共配置（test.include / environment / testTimeout / provider / exclude / reporter /
 // reportsDirectory / 四项 100% 阈值）在 shared/config/vitest.base.ts 唯一来源；这里只留本包差异。
 // ⚠ `test` 块是**浅合并**（base 里 `{ ...baseTest, ...test }` 整块展开）：本包的 setupFiles
 // 会整体替换公共层同名键。约束随之而来——公共层若将来新增 setupFiles（全局 mock、env 注入），
 // 必须同步把那份名单并进这里，不能指望自动追加。
 const base = definePackageConfig({
-  // `lib/fix.ts` 与 `lib/stats-shape.ts` 是**只有类型**的零依赖叶子模块（没有任何可执行
-  // 语句）：v8 的 include 会把它们列成 0%，而它们本来就不该有运行期覆盖。显式排除，
-  // 理由写在这里而不是改共享阈值。
   coverageInclude: ["host.ts", "settings-host.ts", "lib/**/*.ts"],
   coverage: {
     // 共享层默认排除表是**整块替换**的（工厂里的 spread 是浅合并），所以这里要连它一起抄；
@@ -54,5 +56,5 @@ const base = definePackageConfig({
 // JS 面上没有转换 API）：理由全在 shared/lib/decorator-lowering.ts 的文件头。
 export default defineConfig({
   ...base,
-  plugins: [...(base.plugins ?? []), viteDecorators({ tscEntry })],
+  plugins: [...(base.plugins ?? []), viteDecorators({ tscEntry, parseAst: parseSource })],
 });

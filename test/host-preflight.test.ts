@@ -27,7 +27,7 @@ import { SETTINGS_READER } from "../lib/settings-schema.ts";
 import { MESSAGES, fillTemplate } from "../lib/messages.ts";
 // 会话日志出自官方 SessionEvent夹具构造器（信封必填位与类型品牌都在夹具里补一次）。
 import { call as fxCall, result as fxResult } from "./fixtures/events.ts";
-import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/lib/tool-events";
+import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/tool";
 // 两条瀑布的**官方面**：本文件的替身载荷一律按 `Events` 的投影 checked，不再自己抄的形状。
 // 自己抄的风险很具体——`{kind:"allow"}` 拼错、结果少一枚必填位、decision 换了分支，用例照样绿，
 // 而真宿主根本不是那样调的；把形状对齐到官方声明上，漂移就变成编译错误。
@@ -49,8 +49,8 @@ const ATTACH_HEAD = MESSAGES.zh.preflightAttach;
 // ── 轻量宿主替身：guard 谓词 + 两条瀑布监听器 + 会话销毁钩子 ─────────────────
 /**
  * 两条瀑布的官方面（`Parameters<>` 剥掉 `this`，与 host.ts 里那两枚读法同一条）：
- *  - `'tools/pre-execute'(exec: ToolExecution, next: () => Promise<PreToolDecision>)`（installed dsh-tools :47）
- *  - `'tools/post-execute'(exec, result: Readonly<ToolExecutionResult>, next)`（:70）
+ *  - `'tools/pre-execute'(exec: ToolExecution, next: () => Promise<PreToolDecision>)`（installed dsh-tools）
+ *  - `'tools/post-execute'(exec, result: Readonly<ToolExecutionResult>, next)`（installed dsh-tools）
  * 本文件的每一枚替身载荷都按这几位 checked：`kind` 拼错、结果少一枚必填位、decision 换分支，
  *  都会在这里变成编译错误，而不是留下一条"测试绿、宿主不这样调"的假用例。
  */
@@ -194,7 +194,7 @@ const fakeSession = (
   log === undefined ? { id } : { id, snapshotEvents: () => log };
 
 /** 假 agent：预检只用 `session` 这一位（旧形态的 `inject` 已撤，理由写在 host.ts 那一段）。
- *  官方 `Agent` 面就是 `{ readonly id: SessionId }`（@deepseek-ai/dsh-agent 的 types.d.ts:11），
+ *  官方 `Agent` 面就是 `{ readonly id: SessionId }`（@deepseek-ai/dsh-agent 的 types.d.ts），
  *  所以替身**给得出**合法 id；`session` 不在官方面上，是本包自己的读取投影
  *  （`isPreflightAgent` 那条运行时判据守的就是它）。
  *  ⚠ 这一位过去是 `unknown`：当时 dsh-agent 不在依赖里，`ToolExecution.agent` 的类型上解析不到

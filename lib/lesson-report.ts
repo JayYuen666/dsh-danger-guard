@@ -13,8 +13,7 @@
 //  3. **`pass` 的方法接收方**：`?.` 不是第二道守卫（上面已判过），写成方法调用才保住
 //     接收方（不借 `.call` / `.bind` 改 `this`）。
 
-import { settleLessonCall } from "@jayyuen66/dsh-plugin-shared/lib/lesson-bus";
-import { isRecord } from "@jayyuen66/dsh-plugin-shared/lib/record";
+import { settleLessonCall, isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
 import { isJudged, noteJudgeCost } from "./judge-stats.ts";
 import type { JudgeCost } from "./judge-stats.ts";
 

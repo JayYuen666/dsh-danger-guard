@@ -1,4 +1,4 @@
-// lib/stats-remote.ts —— 判定统计的**客户端读取接口**（官方 Typert Remote）。
+// lib/stats-remote.ts —— 判定统计的**宿主侧读取接口**（官方 Typert Remote，设置卡经它读宿主内存里的统计）。
 //
 // 为什么需要一条 Remote：设置卡跑在**浏览器**里，而统计是宿主进程的内存。设置面**没有**
 // "宿主计算值"的口子（`ctx.settings` 只有 configure/describe/update/replace/mutate，没有
@@ -12,15 +12,13 @@
 //
 // ⚠ 值导入：`TypertRemoteService` 是个**类**（要 `extends`），没有 type-only 的造法 ——
 // 与 `dsh-brand` 的 `brandNumber` 同族。它因此落 `peerDependencies`（`dependencies` 是
-// 禁区，由 `test/publish-manifest.test.ts` 钉着），产物里保持**裸说明符**（`build-host.mjs`
-// 的外部化名单读 dependencies ∪ peerDependencies）。
+// 禁区，由 `test/publish-manifest.test.ts` 钉着），产物里保持**裸说明符**（外部化名单
+// 由 shared 的构建编排从 dependencies ∪ peerDependencies 折出）。
 
 import type { Context } from "@deepseek-ai/cordis";
 import { Remote, TypertRemoteService } from "@deepseek-ai/dsh-typert-protocol";
 
-import { isRecord } from "@jayyuen66/dsh-plugin-shared/lib/record";
-
-import { errorText } from "@jayyuen66/dsh-plugin-shared/lib/errors";
+import { hasMethods, isRecord, errorText } from "@jayyuen66/dsh-plugin-shared/tool";
 
 import { statsSnapshot } from "./judge-stats.ts";
 import type { StatsSnapshot } from "./judge-stats.ts";
@@ -65,7 +63,7 @@ const hasServiceRegistry = (value: unknown): boolean => {
     return false;
   }
   const { reflect } = value;
-  return isRecord(reflect) && typeof reflect["provide"] === "function";
+  return isRecord(reflect) && hasMethods(reflect, ["provide"]);
 };
 
 /**
@@ -77,7 +75,7 @@ const hasServiceRegistry = (value: unknown): boolean => {
  * 里留一枚"看起来漏了赋值"的 `new`。
  *
  * ⚠ 它是**可选读取接口**，所以本函数自己先探注册口（`ctx.reflect.provide`）：真宿主里 `reflect`
- * 恒在（cordis `Context` 的核心成员，context.d.ts:29），而替身/畸形上下文未必给 —— 少了它
+ * 恒在（cordis `Context` 的核心成员），而替身/畸形上下文未必给 —— 少了它
  * 只该少一栏统计展示，绝不该让闸门下线。这与 `fs` / `sessionProjections` / `workingDirectory`
  * 那四处同一条规则：**拦截绝不因读数缺失而下线**（多探一项 = 多给闸门一条失败路径）。
  *

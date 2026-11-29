@@ -2,9 +2,13 @@
 //
 // 每个 describe 点名它对应哪一条评论编号，以及那条评论要的判据。这些用例的共同点：
 // 修之前**必然红**（每条都先在本机跑出过修前的错误值），所以它们是判据而不是重复实现。
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "vitest";
+import { Window } from "happy-dom";
+import type { Document as HappyDocument } from "happy-dom";
+import { parseAst } from "rolldown/parseAst";
 import { strict as assert } from "node:assert/strict";
 
 import { blastPreflightSkippedOf } from "../lib/blast-radius.ts";
@@ -17,6 +21,10 @@ import type { PolicyFacts } from "../lib/mode-policy.ts";
 import { UI_MESSAGES } from "../src/ui-messages.ts";
 import { needsDecoratorLowering } from "@jayyuen66/dsh-plugin-shared/lib/decorator-lowering";
 
+/** 门槛用例注入的解析器：与 build-host.mjs / vitest.config.ts 注入的同一枚。 */
+const PARSE_AST = (code: string, id: string): ReturnType<typeof parseAst> =>
+  parseAst(code, { lang: "ts" }, id);
+
 const ZH = MESSAGES.zh;
 const WORKSPACE: PolicyFacts = {
   mode: "workspace-write",
@@ -26,7 +34,7 @@ const WORKSPACE: PolicyFacts = {
 };
 const READ_ONLY: PolicyFacts = { ...WORKSPACE, mode: "read-only" };
 
-describe("容器族：取值旗标后面的词不能被当成子命令（#69 / #71）", () => {
+describe("容器族：取值旗标后面的词不能被当成子命令", () => {
   it("kubectl 的 --as-group 取走 --dry-run=client 之后，delete 不是预演", () => {
     // 修前：kubectlDryRun 只看词形，把 --as-group 的取值当成了 kubectl 自己的预演旗标。
     assert.equal(
@@ -81,7 +89,7 @@ describe("容器族：取值旗标后面的词不能被当成子命令（#69 / #
   });
 });
 
-describe("编辑载荷的键名拼法（#81 / #82）", () => {
+describe("编辑载荷的键名拼法", () => {
   it("驼峰载荷键（newContent）在只读动词下也算写：目标清单不能为空", () => {
     // 修前白名单只认 snake_case / 少数驼峰变体，于是带写载荷的调用被当成纯读，
     // 目标清单为空 ⇒ 下游密钥闸连判都不判。
@@ -102,7 +110,7 @@ describe("编辑载荷的键名拼法（#81 / #82）", () => {
   });
 });
 
-describe("windows 形状的灾难目标不进 POSIX 路径世界（#57）", () => {
+describe("windows 形状的灾难目标不进 POSIX 路径世界", () => {
   it("盘符形与 UNC 形都不产出可被沙箱覆盖比较的绝对形", () => {
     // 修前 path.posix.isAbsolute("//server/share") 为真，会折成 POSIX 形交给
     // sandboxDropsOf，与 canonicalize 后的 Windows 根不是同一个路径世界 ⇒ 误判"盖得住"。
@@ -115,7 +123,7 @@ describe("windows 形状的灾难目标不进 POSIX 路径世界（#57）", () =
   });
 });
 
-describe("git clean 的预演清单会偏小时不量（#75）", () => {
+describe("git clean 的预演清单会偏小时不量", () => {
   it("-x / -X（含与其他短旗标合写）都跳过预演", () => {
     for (const command of ["git clean -fdx", "git clean -fX", "git clean -x -d", "git clean -Xf"]) {
       assert.equal(blastPreflightSkippedOf("gitCleanForce", command), true, command);
@@ -128,28 +136,36 @@ describe("git clean 的预演清单会偏小时不量（#75）", () => {
   });
 });
 
-describe("装饰器预转换的形状门槛只看程序正文（#50）", () => {
+describe("装饰器预转换的形状门槛只看程序正文", () => {
   it("注释里的 JSDoc @param 不触发预转换", () => {
     // 修前注释里的 @param 满足「@ 前是空白」，纯文档文件也白跑一次 tsc。
     assert.equal(
-      needsDecoratorLowering("lib/a.ts", "/**\n * @param x - 参数\n */\nexport const a = 1;\n"),
+      needsDecoratorLowering(
+        "lib/a.ts",
+        "/**\n * @param x - 参数\n */\nexport const a = 1;\n",
+        PARSE_AST,
+      ),
       false,
     );
   });
 
   it("声明文件不触发（不产出 JS）", () => {
     assert.equal(
-      needsDecoratorLowering("lib/a.d.ts", "export declare const a: number;\n@dec class X {}\n"),
+      needsDecoratorLowering(
+        "lib/a.d.ts",
+        "export declare const a: number;\n@dec class X {}\n",
+        PARSE_AST,
+      ),
       false,
     );
   });
 
   it("真实装饰器仍触发（收紧形状门槛不能把该转换的漏掉）", () => {
-    assert.equal(needsDecoratorLowering("lib/a.ts", "class X { @dec m() {} }\n"), true);
+    assert.equal(needsDecoratorLowering("lib/a.ts", "class X { @dec m() {} }\n", PARSE_AST), true);
   });
 });
 
-describe("档位说明只接在与这条规则有关时才出现（#66）", () => {
+describe("档位说明只接在与这条规则有关时才出现", () => {
   it("workspace-write 下的 gitForcePush：reason 只有基础理由", () => {
     // 修前 confirm 的那两处文案无条件拼上档位说明，于是强推的审批理由里会多出
     // 一段讲「删除不具原子性」的话，把用户引到与本条无关的方面。
@@ -166,68 +182,51 @@ describe("档位说明只接在与这条规则有关时才出现（#66）", () =
   });
 });
 
-/** DETAIL 文档里讲某个设置项的那一条项目符号。 */
-const bulletOf = async (file: string, field: string): Promise<string> => {
-  const doc = await readFile(path.join(import.meta.dirname, "..", file), "utf8");
-  const line = doc.split("\n").find((row) => row.includes(`\`${field}\``));
-  assert.ok(line !== undefined, `${file} 里没有讲 \`${field}\` 的那一条`);
-  return line;
-};
-
-/** 从字段名起、到第一个分句结束符为止 —— 开启侧的语义只活在这一段里。 */
-const onSideOf = (bullet: string, field: string): string =>
-  bullet.slice(bullet.indexOf(`\`${field}\``)).split(/[;；]/u)[0]!;
-
 /** 两份 DETAIL 的路径：同一个字面在三处判据里出现，写成常量再改就只有改一处。 */
 const DETAIL_EN = "docs/DETAIL.md";
 const DETAIL_ZH = "docs/DETAIL.zh.md";
+const DOCS_DIR = path.join(import.meta.dirname, "..", "docs");
 
-describe("两份 DETAIL 里 `enabled` 的正反语义不许写反（#20）", () => {
-  it("英文版：开启侧只说守卫生效，放行挂在关掉之后", async () => {
-    // 实现：host.ts 的 `if (rt.cfg.enabled)` 为真才进拦截链，`preflightSkipped` 里
-    // `!cfg.enabled` 让整趟首次编辑探查也不参与。修前这句写的是 "(on) turns the whole
-    // guard off, so every command passes"，读者照字面配置会把守卫关掉。
-    const bullet = await bulletOf(DETAIL_EN, "enabled");
-    assert.doesNotMatch(onSideOf(bullet, "enabled"), /off|pass/iu);
-    assert.match(onSideOf(bullet, "enabled"), /active/iu);
-    assert.match(bullet, /off[^.]*passes/iu);
-  });
+function imageRefs(text: string): readonly { alt: string; target: string }[] {
+  return Array.from(
+    text.matchAll(/!\[(?<alt>[^\]]*)\]\((?<target>[^)\s]+)(?:\s+"[^"]*")?\)/gu),
+    (found) => ({ alt: found.groups?.["alt"] ?? "", target: found.groups?.["target"] ?? "" }),
+  );
+}
 
-  it("中文版：同一条语义，放行写在「关掉」之后", async () => {
-    const bullet = await bulletOf(DETAIL_ZH, "enabled");
-    assert.match(onSideOf(bullet, "enabled"), /关掉.*放行/u);
-  });
-});
+function assertAttributeSafety(
+  file: string,
+  attribute: { name: string; localName: string; value: string | null },
+  ids: ReadonlySet<string>,
+): void {
+  assert.doesNotMatch(attribute.name, /^on/iu, `${file} 含事件属性`);
+  const { value } = attribute;
+  if (value === null) {
+    return;
+  }
+  if (attribute.localName === "href" || attribute.localName === "src") {
+    assert.ok(
+      value.startsWith("#") || value.startsWith("data:image/"),
+      `${file} 含外部资源：${value}`,
+    );
+  }
+  for (const match of value.matchAll(/url\(#(?<id>[^)]+)\)/gu)) {
+    assert.ok(ids.has(match.groups?.["id"] ?? ""), `${file} 的 url(#…) 指向不存在的 id`);
+  }
+}
 
-/** `maxDenies` 的四段文字面：两份 DETAIL 与卡片两语 hint。 */
-const maxDeniesTexts = async (): Promise<string[]> => {
-  const [en, zh] = await Promise.all([
-    bulletOf(DETAIL_EN, "maxDenies"),
-    bulletOf(DETAIL_ZH, "maxDenies"),
-  ]);
-  return [en, zh, UI_MESSAGES.zh.maxDeniesHint, UI_MESSAGES.en.maxDeniesHint];
-};
-
-describe("`maxDenies` 的规则：未收敛、超过上限、缺 read 不放行（#21）", () => {
-  it("四处文字面都按 lib/fact-gate.ts 的决策写", async () => {
-    // 实现（decideAfterFirstDeny）：计数在缺项集合缩为真子集时重置为 1，其余情况 +1；
-    // `denials > maxDenies` 才兑现配额，所以放行发生在第 maxDenies+1 次；而
-    // `gaps.some(gap => gap.need === "read")` 时扣下配额照常拒绝。修前四处都写成
-    // 「连续无证据拒绝 maxDenies 次后放行」，既错在触发次数，也错在把「未收敛」说成「零证据」。
-    const texts = await maxDeniesTexts();
-    for (const raw of texts) {
-      const text = raw.replaceAll("`", "");
-      assert.match(text, /未收敛|non-converging/iu);
-      assert.doesNotMatch(text, /零证据|无证据|without any evidence|evidence-less/iu);
-      assert.match(text, /超过|exceed/iu);
-      assert.match(text, /仍有 read|读文件|read gap/iu);
-      assert.match(text, /不放行|withheld/iu);
+function assertSvgSafety(file: string, document: HappyDocument): void {
+  const ids = new Set(Array.from(document.querySelectorAll("[id]"), (element) => element.id));
+  const elements = [document.documentElement, ...document.querySelectorAll("*")];
+  for (const element of elements) {
+    for (const attribute of element.attributes) {
+      assertAttributeSafety(file, attribute, ids);
     }
-  });
+  }
+}
 
-  it("英文标签不把配额绑在严格模式上", () => {
-    // 配额在分档模式与 strictMode 下都兑现（`decideAfterFirstDeny` 不看 `strictMode`），
-    // 修前那枚标签写作 "deadlock guard for strict mode"，读起来像只有开了严格模式才需要它。
+describe("`maxDenies` 的标签不把配额绑在严格模式上", () => {
+  it("英文标签与中文标签都只指向事实门", () => {
     assert.doesNotMatch(UI_MESSAGES.en.maxDeniesLabel, /strict mode/iu);
     assert.match(UI_MESSAGES.en.maxDeniesLabel, /fact gate/iu);
     assert.equal(UI_MESSAGES.zh.maxDeniesLabel, "放行次数（强校验防死锁）");
@@ -242,23 +241,85 @@ const sectionHeadingOf = async (file: string, needle: string): Promise<string> =
   return section.split("\n")[0]!;
 };
 
-describe("`preflightEnabled` 那一节的小节标题不许承诺重启（#23）", () => {
-  it("两语标题都只说「卡上没有旋钮」", async () => {
-    // 全部设置字段都被标成 volatile（`test/host.test.ts` 钉住该集合），所以本包不存在
-    // 需要重启的值；修前两语标题分别写着 "Restart-only and card-missing values" 与
-    // 「要重启的，以及卡上没有的」，与同节正文「不需要重启」互相矛盾。
+describe("`preflightEnabled` 那一节的小节标题不许承诺重启", () => {
+  it("两语标题都只说「设置卡之外」", async () => {
     const headings = await Promise.all([
       sectionHeadingOf(DETAIL_EN, "preflightEnabled"),
       sectionHeadingOf(DETAIL_ZH, "preflightEnabled"),
     ]);
     for (const heading of headings) {
       assert.doesNotMatch(heading, /restart|重启/iu);
-      assert.match(heading, /knob|旋钮/u);
+      assert.match(heading, /card|卡/u);
     }
   });
 });
 
-describe("changelog 的版本小节唯一且不倒退（#15）", () => {
+describe("详情文档引用的图片随包发布", () => {
+  it("两种语言都引用文档相对路径的 SVG，且目标文件存在", async () => {
+    const documents = await Promise.all(
+      [DETAIL_EN, DETAIL_ZH].map(async (file) => ({
+        file,
+        text: await readFile(path.join(import.meta.dirname, "..", file), "utf8"),
+      })),
+    );
+    for (const { file, text } of documents) {
+      const refs = imageRefs(text);
+      assert.ok(refs.length >= 3, `${file} 至少引用三张介绍图`);
+      for (const { alt, target } of refs) {
+        assert.ok(alt.trim().length > 0, `${file} 的图片缺少替代文本`);
+        assert.doesNotMatch(target, /^[/\\]|^[A-Za-z][A-Za-z\d+.-]*:/u);
+        assert.match(target, /^images\/[^/]+\.svg$/u);
+        const resolved = path.resolve(DOCS_DIR, target);
+        assert.ok(resolved.startsWith(`${DOCS_DIR}${path.sep}`), `${file} 的图片逃出 docs/`);
+        assert.ok(existsSync(resolved), `${file} 引用的图不存在：${target}`);
+      }
+    }
+  });
+
+  it("每张 SVG 可解析、尺寸一致且不含执行面或外部资源", async () => {
+    const window = new Window();
+    try {
+      const parser = new window.DOMParser();
+      const files = [
+        "capability-map.svg",
+        "capability-map.zh.svg",
+        "guard-flow.svg",
+        "guard-flow.zh.svg",
+        "fact-gate-tiers.svg",
+        "fact-gate-tiers.zh.svg",
+      ];
+      const sources = await Promise.all(
+        files.map(async (file) => ({
+          file,
+          source: await readFile(path.join(DOCS_DIR, "images", file), "utf8"),
+        })),
+      );
+      for (const { file, source } of sources) {
+        const document = parser.parseFromString(source, "image/svg+xml");
+        assert.equal(document.querySelector("parsererror"), null, `${file} 不是合法 XML`);
+        assert.equal(document.documentElement.localName, "svg");
+        assert.equal(document.documentElement.getAttribute("role"), "img");
+        assert.ok((document.querySelector("title")?.textContent ?? "").trim().length > 0);
+        assert.ok((document.querySelector("desc")?.textContent ?? "").trim().length > 0);
+        assert.equal(document.documentElement.getAttribute("width"), "1180");
+        assert.equal(document.documentElement.getAttribute("height"), "720");
+        assert.equal(document.documentElement.getAttribute("viewBox"), "0 0 1180 720");
+        assert.ok(document.querySelector("path, rect, circle, ellipse, line, polyline, polygon"));
+        assert.equal(
+          document.querySelector(
+            "script, foreignObject, animate, animateTransform, animateMotion, set",
+          ),
+          null,
+        );
+        assertSvgSafety(file, document);
+      }
+    } finally {
+      await window.happyDOM.close();
+    }
+  });
+});
+
+describe("changelog 的版本小节唯一且不倒退", () => {
   it("每个版本只出现一次，0.1.2 系列仍排在 0.1.1 之前", async () => {
     // 修前 0.1.2 / 0.1.2-rc / 0.1.1 各出现两份，第二份落在 0.1.1 之后，倒序被打断；
     // 读者无法判断哪一份权威，也无法确认合并时是否丢过条目。

@@ -7,8 +7,8 @@
 // `apply_patch` 的目标不在参数键里，而在 `input` 的补丁正文；解析交给 shared 里那份
 // 官方 `dsh-fs-patch` 的同一实现，避免这里自己抄一套会与宿主漂移的补丁文法。
 
-import { applyPatchTargetsOf } from "@jayyuen66/dsh-plugin-shared/lib/tool-events";
-import { isRecord } from "@jayyuen66/dsh-plugin-shared/lib/record";
+import { applyPatchTargetsOf, isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
+import { isReadLikeToolName } from "./tool-names.ts";
 
 /** 标量目标键。 */
 const TARGET_PATH_KEYS = [
@@ -113,24 +113,30 @@ function hasWritePayload(args: Record<string, unknown>): boolean {
 }
 
 /**
- * 参数里**任一**动作字段声明为写，就按写处理。
+ * 这次调用是否**纯读取**：没有动作字段（原生 `read` / `read_image`），或所有动作字段都
+ * 明确是只读动词（`str_replace_editor view`、MCP 的 `action:"read"`），且不带任何写载荷。
  *
- * 原实现 `args["command"] ?? args["action"] ?? args["mode"]` 只取第一个非空值：同时带
- * `command:"read"` 与 `action:"write"` 时读到的是前者，于是整趟被当只读、目标路径全丢。
- * 只读需要所有出现的动词都是只读，写只要有一个说是写。
+ * 与 {@link readOnlyAction} 的差别只在「没有动作字段」这一格：编辑目标门要求**显式**只读
+ * 才跳过写闸，而读取面的密钥闸要把原生 `read` 这种没有动作字段的调用认成读。两者共用
+ * 同一份写载荷判据，避免「`read` 带 `content`」在一条路上被当读、另一条路上被当写。
  */
+export function isReadOnlyToolCall(args: Record<string, unknown>): boolean {
+  const verbs = [args["command"], args["action"], args["mode"]].filter(
+    (verb): verb is string => typeof verb === "string",
+  );
+  return verbs.every((verb) => READ_ONLY_VERBS.has(verb.toLowerCase())) && !hasWritePayload(args);
+}
+
+/** 编辑目标门的只读声明：必须**显式**给出只读动词，且不带写载荷。 */
 function readOnlyAction(args: Record<string, unknown>): boolean {
   const verbs = [args["command"], args["action"], args["mode"]].filter(
     (verb): verb is string => typeof verb === "string",
   );
-  if (verbs.length === 0) {
-    return false;
-  }
-  return verbs.every((verb) => READ_ONLY_VERBS.has(verb.toLowerCase())) && !hasWritePayload(args);
+  return verbs.length > 0 && isReadOnlyToolCall(args);
 }
 
-/** 一次工具调用声明的全部目标路径（键形规则，去重后按键位顺序给出）。 */
-export function declaredTargets(args: Record<string, unknown> | undefined | null): string[] {
+/** 参数里的全部目标路径（不按动作字段做只读豁免）。 */
+function targetPathsOf(args: Record<string, unknown>): string[] {
   const targets: string[] = [];
   const add = (value: unknown): void => {
     if (typeof value !== "string") {
@@ -152,22 +158,47 @@ export function declaredTargets(args: Record<string, unknown> | undefined | null
       }
     }
   };
-  if (args && typeof args === "object" && !readOnlyAction(args)) {
-    for (const target of applyPatchTargetsOf(args)) {
-      add(target.path);
-      add(target.moveTo);
-    }
-    for (const key of TARGET_PATH_KEYS) {
-      add(args[key]);
-    }
-    for (const key of TARGET_PATH_ARRAY_KEYS) {
-      const value = args[key];
-      if (Array.isArray(value)) {
-        for (const item of value) {
-          addItem(item);
-        }
+  for (const target of applyPatchTargetsOf(args)) {
+    add(target.path);
+    add(target.moveTo);
+  }
+  for (const key of TARGET_PATH_KEYS) {
+    add(args[key]);
+  }
+  for (const key of TARGET_PATH_ARRAY_KEYS) {
+    const value = args[key];
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        addItem(item);
       }
     }
   }
   return targets;
+}
+
+/** 一次工具调用声明的全部目标路径（键形规则，去重后按键位顺序给出）。 */
+export function declaredTargets(args: Record<string, unknown> | undefined | null): string[] {
+  return args && typeof args === "object" && !readOnlyAction(args) ? targetPathsOf(args) : [];
+}
+
+/**
+ * 读取类工具的目标路径：`read` / `read_image`、`str_replace_editor view` 与 MCP 读工具。
+ *
+ * 不复用 `declaredTargets`：后者按「只读动作」豁免，而 `str_replace_editor view` 与
+ * MCP 的 `action:"read"` 恰好都带只读动词——豁免之后密钥读取闸拿不到目标。
+ * 目标键形仍复用同一份 `targetPathsOf`，不另抄一套数组/对象解析。
+ */
+export function readToolTargetsOf(
+  name: string | undefined,
+  args: Record<string, unknown>,
+): string[] {
+  return isReadLikeToolName(name, args["command"]) ? targetPathsOf(args) : [];
+}
+
+/**
+ * 调用是否携带写载荷。读取面的密钥闸用它把「名叫 read、实际带 content」的调用排除在
+ * 只读豁免之外——这类调用仍要走写类密钥闸，不能被读取面的四档表放行。
+ */
+export function carriesWritePayload(args: Record<string, unknown>): boolean {
+  return hasWritePayload(args);
 }

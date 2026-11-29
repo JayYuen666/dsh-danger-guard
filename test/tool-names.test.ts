@@ -2,7 +2,12 @@
 import { describe, it } from "vitest";
 import assert from "node:assert/strict";
 
-import { isApplyPatchToolName, isEditToolName, isReadToolName } from "../lib/tool-names.ts";
+import {
+  isApplyPatchToolName,
+  isEditToolName,
+  isReadLikeToolName,
+  isReadToolName,
+} from "../lib/tool-names.ts";
 import { editTargetPath } from "../lib/danger-rules.ts";
 import { writeTargetsOf } from "../lib/write-targets.ts";
 
@@ -42,17 +47,18 @@ describe("isEditToolName：内置工具与 MCP 文件写工具", () => {
     assert.equal(isEditToolName(undefined), false);
     assert.equal(isApplyPatchToolName(undefined), false);
     assert.equal(isReadToolName(undefined), false);
+    assert.equal(isReadLikeToolName(undefined), false);
   });
 });
 
-describe("isApplyPatchToolName / isReadToolName", () => {
+describe("isApplyPatchToolName / isReadToolName / isReadLikeToolName", () => {
   it("补丁工具认内置与 MCP 同名", () => {
     assert.equal(isApplyPatchToolName("apply_patch"), true);
     assert.equal(isApplyPatchToolName("mcp__fs__apply_patch"), true);
     assert.equal(isApplyPatchToolName("mcp__fs__write_file"), false);
   });
 
-  it("读工具认 read / view / MCP 读工具", () => {
+  it("读工具认 read / view / MCP 读工具，但不把 read_image 当文本读取证据", () => {
     assert.equal(isReadToolName("read"), true);
     assert.equal(isReadToolName("str_replace_editor", "view"), true);
     assert.equal(isReadToolName("str_replace_editor", "create"), false);
@@ -60,6 +66,24 @@ describe("isApplyPatchToolName / isReadToolName", () => {
     assert.equal(isReadToolName("mcp__fs__get_file_contents"), true);
     assert.equal(isReadToolName("mcp__fs__read_multiple_files"), true);
     assert.equal(isReadToolName("mcp__fs__write_file"), false);
+    assert.equal(isReadToolName("read_image"), false);
+  });
+
+  it("密钥读取面把 read_image 与文本读工具一并认成读", () => {
+    for (const [name, command] of [
+      ["read", undefined],
+      ["read_image", undefined],
+      ["str_replace_editor", "view"],
+      ["mcp__fs__read_file", undefined],
+      ["mcp__fs__get_file_contents", undefined],
+      ["mcp__fs__read_text_file", undefined],
+      ["mcp__fs__read_multiple_files", undefined],
+    ] as const) {
+      assert.equal(isReadLikeToolName(name, command), true, name);
+    }
+    assert.equal(isReadLikeToolName("str_replace_editor", "create"), false);
+    assert.equal(isReadLikeToolName("mcp__fs__write_file"), false);
+    assert.equal(isReadLikeToolName("edit"), false);
   });
 });
 

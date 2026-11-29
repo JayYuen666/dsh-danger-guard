@@ -1,14 +1,14 @@
 // 设置卡契约测试（happy-dom + react-dom/act）。
-// 真实契约（0.1.7 的 dsh-client-ui-settings ConfigForm，installed
+// 真实契约（当前宿主的 dsh-client-ui-settings ConfigForm，installed
 // lib/types/client/config-form-types.d.ts 的 ConfigForm + ConfigFormSnapshot，两份接口都在那一份 d.ts 里）——本文件的
 // 表单测试替身**直接 import 官方那两个类型**（type-only，不引运行时代码），所以宿主改字段名
 // 或取值域时测试替身这里先编译失败，而不是像原先的本地 mirror 一样静默漂移：
-//   snapshot 6 位全必选：status: 'loading' | 'ready' | 'unavailable'（:12）、
-//   value: T | undefined（:14，首个快照受理前才是 undefined）、base/user/revision
-//   snapshot.writable: boolean（恒存在，独立于 status 的可写位，:29）
+//   snapshot 6 位全必选：status: 'loading' | 'ready' | 'unavailable'、
+//   value: T | undefined（首个快照受理前才是 undefined）、base/user/revision
+//   snapshot.writable: boolean（恒存在，独立于 status 的可写位）
 //   表单五位在位：getSnapshot/subscribe/**mutate**/set/unset；后两者回
-//   Promise<boolean>（:65/:73 受理结果：false = 宿主拒绝/跳过，传输失败才 reject）
-//   契约里**没有** dispose —— 表单归 provider 持有（config-form.d.ts:138-142）
+//   Promise<boolean>（受理结果：false = 宿主拒绝/跳过，传输失败才 reject）
+//   契约里**没有** dispose —— 表单归 provider 持有（config-form.d.ts）
 // 卡片侧本地 iface 仍是 Promise<void>（apply 的 payload 把 false 翻成 rejection，走卡片
 // 既有的失败），入口从 ctx.settingsScope.bind({namespace}) 换成
 // ctx.configForms.get(条目 id)。
@@ -99,8 +99,8 @@ async function patchRows(): Promise<PatchRow[]> {
  *
  * 解析而非硬抄：key 写成裸条目 id（`danger-guard`）时，抄同一串的测试一直绿，而插件页面上
  * 那张卡**根本没渲染**（宿主派发 `entryKey: pkg.name`，installed
- * dsh-client-ui-plugin-manager/lib/client.js:1821、:2698；slot-contract.d.ts:96-100
- * 「keyed by the bundle's package name」；dsh-client-ui-renderer/lib/client.js:1154 逐字相等）。
+ * dsh-client-ui-plugin-manager/lib/client.js；slot-contract.d.ts
+ * 「keyed by the bundle's package name」；dsh-client-ui-renderer/lib/client.js 逐字相等）。
  * 同时钉住清单里恰有一条、且 profile 的 link 目标就是本目录（避免比到残留副本）。
  */
 async function profileBundleName(): Promise<string> {
@@ -165,7 +165,7 @@ function fillTemplate(text: string, params: Record<string, unknown>): string {
  * （官方 `LocaleRuntime.lookup` 在 active 语言与 fallback 链都 miss 后的行为）。
  * 表按 `Record<string, string>` 承载而不是 `UiMessages`：merge 进 `LocaleNamespaceMap`
  * 之后官方 `TranslateNS<NS>` 的键域是「本包键 ∪ `common` 命名空间键」（官方
- * `LocaleKeysOf`，installed `dsh-client-ui-slots/lib/types/index.d.ts:59`），按 `UiMessages`
+ * `LocaleKeysOf`，installed `dsh-client-ui-slots/lib/types/index.d.ts`），按 `UiMessages`
  * 索引那条并集在编译期就红，而运行时真相是回落。展开成字面量是为了拿到隐式索引签名
  * （`UiMessages` 是 interface，本身给不出）。
  * ⚠ 本包改成官方 `Translate` 时实测到的红字就是这个形状：
@@ -195,7 +195,7 @@ function placeholders(template: string): Set<string> {
   return new Set(template.split(/[{}]/u).filter((piece) => /^\w+$/u.test(piece)));
 }
 
-/** 官方表单快照（installed config-form-types.d.ts:6-32）：**6 位全必选**
+/** 官方表单快照（installed config-form-types.d.ts）：**6 位全必选**
  *  （status 恒为三态之一、value 在首个快照受理前才是 undefined、base/user/revision
  *  恒在位）。测试替身交得出这一类，宿主改字段名/取值域时这里先编译失败。 */
 type Snap = ConfigFormSnapshot<Record<string, unknown>>;
@@ -221,7 +221,7 @@ interface CardView {
   value: Record<string, unknown>;
 }
 
-/** 0.1.7 的表单消费方：**直接绑官方 `ConfigForm<Record<string, unknown>>`**
+/** 表单消费方：**直接绑官方 `ConfigForm<Record<string, unknown>>`**
  *  （installed config-form-types.d.ts 的 ConfigForm：getSnapshot/subscribe/mutate/set/unset），
  *  set/unset 回**受理结果** boolean（true 宿主受理 / false 拒绝或写入被跳过，只有传输失败
  *  才 reject）。契约里**没有 dispose**——本 mock 额外挂一个会抛的 dispose 纯作绊线
@@ -230,7 +230,7 @@ type ConfigFormMock = ConfigForm<Record<string, unknown>> & { dispose: () => nev
 
 /** DgCard 的真实 props 形状（client-entry.ts DgCard，测试侧结构投影：
  *  不 import client-entry 导出，避免值依赖；泛型 selector 用宽松签名）。
- *  ⚠ set/unset 是**卡片本地 iface**（Promise<void>）：0.1.7 的表单本身回
+ *  ⚠ set/unset 是**卡片本地 iface**（Promise<void>）：官方表单本身回
  *  Promise<boolean>，apply 的 payload 把 false 翻成 rejection（saveRejected），
  *  卡片按失败处理（显示错误并留住草稿）。 */
 interface DgCardHandlers {
@@ -246,10 +246,10 @@ function useCardOf(view: CardView): <Out>(selector: (snapshot: CardView) => Out)
   return <Out>(selector: (snapshot: CardView) => Out): Out => selector(view);
 }
 
-/** 0.1.7 的 `ConfigForm` 契约里**没有** dispose（installed config-form-types.d.ts 的 ConfigForm：
+/** 当前宿主的 `ConfigForm` 契约里**没有** dispose（installed config-form-types.d.ts 的 ConfigForm：
  *  只有 getSnapshot/subscribe/mutate/set/unset）。表单由 provider 持有并统一回收
- *  （installed lib/client.js:1289-1293）。这两个 mock 仍各留一根会抛的 dispose 绊线：
- *  把 `scope.dispose()` 写回 slot disposer 这类回退会立刻炸在这里（而不是像 0.1.6 那样
+ *  （installed lib/client.js）。这两个 mock 仍各留一根会抛的 dispose 绊线：
+ *  把 `scope.dispose()` 写回 slot disposer 这类回退会立刻炸在这里（而不是像早期宿主那样
  *  静默让之后的每次保存都落空）。 */
 function disposeTripwire(): never {
   throw new Error("configForms.get() 交回的是 provider 持有的共享表单，卡片不得 dispose");
@@ -289,7 +289,7 @@ const PROVIDED_SERVICES = new Set([
   "settingsScope",
 ]);
 
-/** 给 ctx测试替身套上 cordis 的 inject门禁（见调用点那段说明）。 */
+/** 给 ctx 测试替身套上 cordis 的 inject 门禁（见调用点那段说明）。 */
 function guardUndeclaredServices<Shape extends object>(target: Shape): Shape {
   return new Proxy(target, {
     get(source, prop, receiver) {
@@ -313,13 +313,13 @@ async function loadCard(): Promise<{
   ) => ConfigFormMock & { push: (value: Snap) => void };
   /** apply 期间注册进官方 locale 的字典（命名空间 + 语言 + 该语字典），供双语断言。
    *  官方 `register` 的类型化重载是**一次交齐两语**的（installed
-   *  `dsh-client-locale/lib/types/client/index.d.ts:199`），测试替身在这里按语言摊平成逐语
+   *  `dsh-client-locale/lib/types/client/index.d.ts`），测试替身在这里按语言摊平成逐语
    *  记录，好让下面的断言与「两语各注册一次」的旧形状逐字同形。字典内容直接绑官方
    *  `LocaleDictOf<本包命名空间>`：本包少一个键、多一个键都先在测试替身这里编译失败。 */
   locales: { ns: string; localeId: string; dict: LocaleDictOf<LocaleNs> }[];
   /** ctx.effect 的回收函数（样式 + locale 字典各一个）。 */
   effectDisposers: (() => void)[];
-  /** apply 向 `ctx.configForms.get()` 要过哪些条目 id（0.1.7 里条目 id == 设置命名空间）。 */
+  /** apply 向 `ctx.configForms.get()` 要过哪些条目 id（当前宿主里条目 id == 设置命名空间）。 */
   formEntryIds: string[];
   /** 落到 apply 那张共享表单（fakeForm）上的写入序列。 */
   formWrites: { field: string; value: unknown }[];
@@ -376,7 +376,7 @@ async function loadCard(): Promise<{
    * 一漂移就红在编译期，而不是跑到一半才崩。两处不得已的显式标注：
    *  - `effect`：官方是**两**个重载（`execute: () => SyncEffect` 回 `Disposable`，
    *    `execute: () => Effect` 回可 await 的 `AsyncDisposable`，installed
-   *    `@deepseek-ai/cordis/lib/types/fiber.d.ts:157-159`），单个箭头签名满足不了两条
+   *    `@deepseek-ai/cordis/lib/types/fiber.d.ts`），单个箭头签名满足不了两条
    *    （实测 TS2345：`Type 'SyncEffect<any>' is not assignable to type
    *    '(() => void) | undefined'` — 官方那一支还允许工厂交 `Iterable<Disposable>`），
    *    故一次性投影到官方面：假件只回收同步 disposer，那个返回类型没人消费；
@@ -419,8 +419,8 @@ async function loadCard(): Promise<{
         return (): void => void 0;
       },
     },
-    // 0.1.7：配置表单服务（取代已从宿主移除的 settingsScope；installed
-    // config-form.d.ts:94-98 + :142）。
+    // 当前宿主：配置表单服务（取代已从宿主移除的 settingsScope；installed
+    // config-form.d.ts）。
     configForms: {
       get: (entryId: string) => {
         formEntryIds.push(entryId);
@@ -429,9 +429,9 @@ async function loadCard(): Promise<{
     },
     locale: {
       // 官方**类型化**那条重载的形状（installed
-      // `dsh-client-locale/lib/types/client/index.d.ts:199`：一次交齐 `BuiltInLocaleId`
+      // `dsh-client-locale/lib/types/client/index.d.ts`：一次交齐 `BuiltInLocaleId`
       // 全量的字典、回**一枚** disposer）。旧写法是逐语三参 register + 两个 disposer，
-      // 宿主侧走的正是同一个 `Object.entries(dicts)` 分支（lib/client.js:1379-1406），
+      // 宿主侧走的正是同一个 `Object.entries(dicts)` 分支（lib/client.js），
       // 故这里按语言摊平记录即可，下面的断言逐字不改。
       register: (
         // `ns` 不写标注：上下文里它就是 src 的那枚 `typeof NS`，src 改命名空间这里即红。
@@ -459,7 +459,7 @@ async function loadCard(): Promise<{
       bind: () => tZh,
     },
   };
-  // ⚠测试替身外套一层 **cordis 的 inject门禁**：真宿主里"别人 provide 的服务"若不在本条目的
+  // ⚠ 测试替身外套一层 **cordis 的 inject 门禁**：真宿主里"别人 provide 的服务"若不在本条目的
   // `inject` 清单里，读它就是**抛错**（`cannot get property "x" without inject`，见 cordis 的
   // `reflect` 宿主服务）。普通对象测试替身不套这层，就会让"未 inject 就取服务"这类错误一路绿 ——
   // 0.1.3 正是这么发出去的：`ctx.remote` 一读就抛，web boot 直接失败（页面卡在错误页），
@@ -532,7 +532,7 @@ const propsOf = (
   )[key]!;
 };
 
-describe("b11：danger-guard 设置卡", () => {
+describe("danger-guard 设置卡", () => {
   let win: Window;
   let container: HTMLElement;
   let root: Root | null = null;
@@ -646,7 +646,7 @@ describe("b11：danger-guard 设置卡", () => {
         t: tZh,
         useCard: useCardOf(view),
         set: (field: string, value: unknown) => {
-          // 0.1.7 的表单回 Promise<boolean>（受理结果），卡片 iface 收成 Promise<void>
+          // 官方表单回 Promise<boolean>（受理结果），卡片 iface 收成 Promise<void>
           //（cardWrites 与 client-entry 里 payload 的包装同形）——这里记下的正是 iface 那条。
           setResult = cardWrites(scope).set(field, value);
           return setResult as Promise<void>;
@@ -1157,8 +1157,8 @@ describe("b11：danger-guard 设置卡", () => {
     }
   });
 
-  // ── 0.1.7 装配契约：入口从 settingsScope 换成 ctx.configForms（迁移回归锚点）────
-  it("0.1.7 装配：inject 列 configForms；表单按设置条目 id 取；payload 落到那张表单；disposer 不销毁表单", async () => {
+  // ── 装配契约：入口是 ctx.configForms（settingsScope 已随宿主移除；回归锚点）────
+  it("装配：inject 列 configForms；表单按设置条目 id 取；payload 落到那张表单；disposer 不销毁表单", async () => {
     const { injectList, formEntryIds, formWrites, slotDescs, slotCleanups, payload, guardedCtx } =
       await loadCard();
     // 负向对照：这层 inject 门禁**真的会抛**（否则"apply 不抛"那条判据等于没判）。
@@ -1173,13 +1173,13 @@ describe("b11：danger-guard 设置卡", () => {
         `门禁测试替身必须能复现真宿主对 "${name}" 的 inject 拒绝`,
       );
     }
-    // inject 清单就是装配契约：`settingsScope` 在 installed 0.1.7 全树零命中，留着它整条
+    // inject 清单就是装配契约：`settingsScope` 在当前宿主全树零命中，留着它整条
     // client 入口挂不上（症状正是"设置卡静默消失"）。替代入口 = configForms（installed
-    // dsh-client-ui-settings/lib/types/client/config-form.d.ts:94-98 的 Context 增强、
-    // :142 的 get<T>(entryId): ConfigForm<T>）。精确全等，不放宽为包含判定。
+    // dsh-client-ui-settings/lib/types/client/config-form.d.ts 的 Context 增强、
+    // 同文件的 get<T>(entryId): ConfigForm<T>）。精确全等，不放宽为包含判定。
     assert.deepEqual(injectList, ["slots", "configForms", "locale"]);
     assert.ok(!injectList.includes("settingsScope"), "不得再索要已移除的 settingsScope 服务");
-    // 只取一次，取的是 **bulkhead 里持有 Config 的那一行**（0.1.7 起命名空间 == 条目 id）。
+    // 只取一次，取的是 **bulkhead 里持有 Config 的那一行**（当前宿主起命名空间 == 条目 id）。
     assert.deepEqual(formEntryIds, [SETTINGS_ENTRY_ID]);
     // 交叉核对装配文件：该 id 必须真是 cordis.patch.yml 里的一行，且**不是**拦截条目
     //（写到 `danger-guard` 上表单永远 unavailable，卡片变只读——命名空间一致性不能只靠注释）。
@@ -1194,10 +1194,10 @@ describe("b11：danger-guard 设置卡", () => {
     assert.ok(entryIds.includes(SETTINGS_ENTRY_ID), "cordis.patch.yml 里确有该设置条目");
     assert.notEqual(formEntryIds[0], GUARD_ENTRY_ID, "不得退回没有 Config 的拦截条目");
     // 槽 key = profile bundles 清单里本包那一条（从 ~/.dsh/profiles/web/package.json 解析，
-    // 不在此硬抄）：installed dsh-client-ui-plugin-manager/lib/client.js:1821 派发
-    // `entryKey: pkg.name`、:2698 `ledger.bundles.has(openPkg.name)`；
-    // slot-contract.d.ts:96-100「keyed by the bundle's package name」；
-    // dsh-client-ui-renderer/lib/client.js:1154 逐字相等匹配（错一个字符=卡片不渲染）。
+    // 不在此硬抄）：installed dsh-client-ui-plugin-manager/lib/client.js 派发
+    // `entryKey: pkg.name`、`ledger.bundles.has(openPkg.name)`；
+    // slot-contract.d.ts「keyed by the bundle's package name」；
+    // dsh-client-ui-renderer/lib/client.js 逐字相等匹配（错一个字符=卡片不渲染）。
     const bundlePkg = await profileBundleName();
     const bundleSlots = slotDescs.filter((slot) => slot.name === "plugins.bundle.config");
     assert.deepEqual(bundleSlots, [{ name: "plugins.bundle.config", key: bundlePkg }]);
@@ -1210,7 +1210,7 @@ describe("b11：danger-guard 设置卡", () => {
     assert.notEqual(
       bundleSlots[0]?.key,
       GUARD_ENTRY_ID,
-      "key 不得退回裸条目 id：0.1.7 迁移第一版正是这样，卡片在插件页面上根本不渲染",
+      "key 不得退回裸条目 id：宿主按包名逐字相等匹配，裸 id 匹配不到，卡片根本不渲染",
     );
     assert.notEqual(slotDescs[0]?.key, SETTINGS_ENTRY_ID, "key 也不是设置条目 id");
     assert.ok(
@@ -1241,8 +1241,8 @@ describe("b11：danger-guard 设置卡", () => {
     const setResult = write.set("maxDenies", 4);
     const unsetResult = write.unset("strictMode");
     assert.ok(setResult instanceof Promise && unsetResult instanceof Promise, "iface 交出 Promise");
-    // 0.1.7 的受理结果（Promise<boolean>）在 payload 处被 await 掉、**不外泄**给卡片：
-    // 卡片沿用 0.1.6 的 Promise<void> 形状，此次迁移只换入口不改行为。
+    // 受理结果（Promise<boolean>）在 payload 处被 await 掉、**不外泄**给卡片：
+    // 卡片本地 iface 是 Promise<void>。
     assert.equal(await setResult, undefined, "payload.set 不外泄受理位");
     assert.equal(await unsetResult, undefined, "payload.unset 不外泄受理位");
     assert.deepEqual(
@@ -1288,7 +1288,7 @@ describe("b11：danger-guard 设置卡", () => {
         t: tZh,
         useCard: useCardOf({ status: "ready", writable: true, value: { enabled: true } }),
         ...cardWrites(scope),
-        // 传输失败（installed config-form-types.d.ts:63 的 reject 路径）：卡片必须把它
+        // 传输失败（installed config-form-types.d.ts 的 reject 路径）：卡片必须把它
         // 呈现成可见错误，而不是"看起来已保存"。（写在 spread 之后才盖得住默认写入口。）
         set: async (): Promise<void> => {
           await failingSet();

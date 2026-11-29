@@ -4,11 +4,11 @@
 // "证据在模型**下一次动手之前**就出现在它的上下文里"。这在单元层只能测到"我们往结果的类型上挂了
 // 一块 additionalContexts"，而挂上去 ≠ 看得见：官方的链是
 //   post-execute 收下 additionalContexts → agent-loop 排到 **next-step** 边界 → 下一次
-//   pre-step 才 claim 进请求（packages/core/agent-loop/src/tool-calls.ts:157）。
+//   pre-step 才 claim 进请求（packages/core/agent-loop/src/tool-calls.ts）。
 // 这三级里任何一级把我们的上下文顶掉，整套设计就是空的，而单元层全绿。
 // 于是这里跑真 AgentLoop + 真 SessionStore + 真 ToolRuntime，只把**模型**换成脚本
 // （ScriptedModel，按官方 LlmAdapter 面实现），断言取在两个地方：
-//  - `model.requests[i]`：第 i 次请求里模型能看能看见的消息（决定看得见，才叫前置）；
+//  - `model.requests[i]`：第 i 次请求里模型能看见的消息（决定看得见，才叫前置）；
 //  - 真磁盘：编辑放行后文件内容真的变了（结果不是我们自说自话）。
 import { describe, it, afterAll } from "vitest";
 import assert from "node:assert/strict";
@@ -266,8 +266,7 @@ describe("agent-loop 点对点：真回合里的实证", () => {
       ]);
       await runTurn(spine, agent, "改一下 .env 里的 key");
       assert.equal(callResultOf(agent, "e1").isError, true, "密钥闸拦下了");
-      // `keys()` 直接给下标：原先 `.map((_request, index) => …)` 用一个从不碰的占位形参换索引，
-      // 读起来像「这里刻意忽略请求」，而它要的只是按请求次序取可见消息。
+      // `keys()` 直接给下标：这里要的是按请求次序取可见消息，请求内容本身用不上。
       const everyText = Array.from(model.requests.keys(), (index) =>
         visibleAt(model, index)
           .map((message) => message.text)

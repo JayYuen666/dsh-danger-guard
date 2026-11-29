@@ -2,8 +2,7 @@
 // 同一份形状，两边各自留一份是为了让测试目录不跨包互相拖 dependencies；改一边记得同步）。
 //
 // 生产代码（host.ts 的证据链 → shared `scanToolEvents`）绑官方判别联合后，夹具必须满足本地
-// 投影（host.ts 曾自持的那枚 `FactEvent`）一笔带过的三条真约束（都是这一轮由编译器逼出来
-// 的，写在这里备忘）：
+// 投影一笔带过的三条真约束（由编译器逼出来的，写在这里备忘）：
 //   1. 信封必填位齐全：`seq`（且它是 `SessionSeq = BrandedNumber<'SessionSeq'>`，不是
 //      number）、`time`，以及 `data.turn` / `data.step`；
 //   2. `callId` / `subCallId` 是带 brand 标记的 `ToolCallId`，`tool/result.message.id` 是带 brand
@@ -14,7 +13,7 @@
 // 要测「宿主真送来畸形事件」的用例仍显式走 badEvent()——那是用例明说的意图，不是把
 // 生产类型放宽成可选换来的。
 //
-// 本文件只被 test/** 用（发布名单 `files` 只有 host.js/settings.js/client.js），所以它
+// 本文件只被 test/** 用（发布名单 `files` 不含任何测试文件），所以它
 // **值导入** @deepseek-ai/dsh-brand 不影响产物：`brandString` 与 `brandNumber` 只活在测试进程里。
 
 import { beforeEach } from "vitest";
@@ -26,7 +25,7 @@ import type {
   PtcDispatchEventData,
   PtcDispatchStartEventData,
   SessionEvent,
-} from "@jayyuen66/dsh-plugin-shared/lib/tool-events";
+} from "@jayyuen66/dsh-plugin-shared/tool";
 import type { SessionSeq } from "@deepseek-ai/dsh-session";
 
 // 这里必须再做一次 `SessionEventMap` 增强，不能只靠 shared 那份。

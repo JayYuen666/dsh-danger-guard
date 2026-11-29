@@ -261,7 +261,7 @@ describe("effectiveDispositionOf：惰性与覆盖", () => {
   });
 });
 
-describe("effectiveDispositionOf：灾难目标先折规范形再比可写根（#394）", () => {
+describe("effectiveDispositionOf：灾难目标先折规范形再比可写根", () => {
   it("符号链接前缀下 rm -rf /tmp/x 仍判不让路", () => {
     const effective = effectiveDispositionOf({
       facts: FACTS,

@@ -10,11 +10,11 @@
 // 静默的重复比「启动失败」更难发现，因此这里同样让后到的那一份整份让路：功能由先到的那一份
 // 提供，两份的装配参数来自同一份配置，让路不丢任何能力。
 //
-// 判据本体是 shared 的 `claimInstance`（`@jayyuen66/dsh-plugin-shared/lib/instance-lock`）；
+// 判据本体是 shared 的 `claimInstance`（`@jayyuen66/dsh-plugin-shared/tool`）；
 // 本文件只负责「本包的键 + 让路日志 + 上下文取法」，把这三样挡在 `host.ts` 之外也是必要的：
 // 那一份正卡在 `eslint/max-lines`（2000）与 `max-lines-per-function`（120）两道门的余量边缘。
 
-import { claimInstance } from "@jayyuen66/dsh-plugin-shared/lib/instance-lock";
+import { claimInstance } from "@jayyuen66/dsh-plugin-shared/tool";
 
 /** 单实例锁的键：只有本包会用这个名字，不带随机后缀——它就是这把锁的身份。 */
 export const INSTANCE_LOCK_KEY = "@jayyuen66/dsh-danger-guard/instance";

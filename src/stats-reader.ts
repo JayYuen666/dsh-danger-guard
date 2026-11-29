@@ -11,38 +11,35 @@
 //
 // ⚠ **为什么走 `ctx.get("remote")` 而不是把 `remote` 写进 `inject`**：cordis 对**未 inject 的
 // 服务**读取是**抛错**（`cannot get property "remote" without inject`，
-// vendor/cordis/src/reflect.ts:144）。而本包的卡片在"没装远程通道"的部署里也必须照常渲染（那是
+// vendor/cordis 的 `reflect` 实现）。而本包的卡片在"没装远程通道"的部署里也必须照常渲染（那是
 // 一枚可选读取接口），`inject: ["remote", …]` 却会把整条 client 入口绑死在远程通道上 —— 缺它就不激活。
 // 本轮实测踩过这一脚：web boot 报 `1 entry did not activate: @jayyue66/dsh-danger-guard: failed`，
 // 而产物本身完全正常（语法、导出、`apply` 都跑得通），抛的就是上面那条 inject 错误。
 // `ctx.get` 是**显式读取**，不受 inject 门禁约束 —— 官方网关自己也是这么读可选服务的
-// （packages/api/gateway/src/client/index.ts 的 `this.ownerCtx.get('connection')`）。
+// （packages/api/gateway 的 client 入口 `this.ownerCtx.get('connection')`）。
 //
 // ⚠ 类型一律 `import type`（产物里零新增说明符）：发布名单那条纪律要求 `@deepseek-ai/*` 只作
-// 类型消费，值导入只有四枚（schemastery / shared / dsh-brand / zod）。
+// 类型消费；本仓的例外是 schemastery、dsh-brand、dsh-llm、dsh-typert-protocol 四枚值导入
+//（另有 shared 与 zod 两枚非 `@deepseek-ai/*` 的依赖）。
 import type { InvocationDescriptor, RemoteResult } from "@deepseek-ai/dsh-typert-protocol";
 // 槽位键与 descriptor 的 package 位共用一枚唯一来源（src/bundle-pkg.ts）：两处各写一遍时，
 // 改名漏一处没有任何编译期信号，表现是"读不到"而不是报错。
 import { BUNDLE_PKG } from "./bundle-pkg.ts";
-import { isRecord } from "@jayyuen66/dsh-plugin-shared/client";
-import { isRemoteMounter } from "@jayyuen66/dsh-plugin-shared/lib/typert-client";
-import type { RemoteHost, RemoteMounter } from "@jayyuen66/dsh-plugin-shared/lib/typert-client";
+import { isRecord, remoteMounterOf } from "@jayyuen66/dsh-plugin-shared/client";
+import type { RemoteHost, RemoteMounter } from "@jayyuen66/dsh-plugin-shared/client";
 import { z } from "zod";
 
 // 形状从**叶子**模块取，不从 lib/judge-stats.ts：后者带 node:os/node:path，
 // 那会把它们拖进客户端类型程序（实测 TS2591）。
 import type { StatsSnapshot } from "../lib/stats-shape.ts";
-/** 客户端上下文里本模块用到的那一位（shared 收编的正主，含 isRemoteMounter）：
- *  **显式读取**一个可选服务（见文件头为什么不用 inject）。 */
-export type { RemoteHost } from "@jayyuen66/dsh-plugin-shared/lib/typert-client";
 
 /** 宿主侧那枚服务键（= 线上命名空间）。与 `lib/stats-remote.ts` 的 `STATS_SERVICE_KEY` 同值：
  *  两侧各自内联 `lib/` 的那一份是**两个产物**，所以这个串在两处各写一次是必然的 —— 而它一旦
  *  分叉，读侧会拿到"未知命名空间"而不是静默错值（网关按命名空间路由）。 */
 const STATS_NAMESPACE = "dangerGuardStats";
 
-/** 网关给命名空间注册的**服务键**：`remote.<namespace>`（`remoteServiceKey`，
- *  packages/api/gateway/src/client/index.ts:752）。它在 `$mount` 完成之后才存在，所以只能
+/** 网关给命名空间注册的**服务键**：`remote.<namespace>`（packages/api/gateway 的
+ *  `remoteServiceKey`）。它在 `$mount` 完成之后才存在，所以只能
  *  在挂载后按这个键去读，而不是提前 inject。 */
 const STATS_SERVICE_KEY = `remote.${STATS_NAMESPACE}`;
 
@@ -161,10 +158,10 @@ function buildStatsReader(ctx: RemoteHost, remote: RemoteMounter): () => Promise
 export function createStatsReader(ctx: RemoteHost): (() => Promise<StatsSnapshot>) | undefined {
   // strict 显式给 false：本读取接口是**可选读**——"没装远程通道"要交回 undefined 降级，而不是抛。
   // 与 buildStatsReader 里那一次读取同形，"可选读"在代码上自证。
-  const remote = ctx.get?.("remote", false);
+  const remote = remoteMounterOf(ctx, false);
   // 单 return（三元的另一支是 `undefined`）：`consistent-return` 不接受"早退 undefined + 晚退函数"
   // 这种混合形状，而这里两种结果本来就是同一件事的两头。
-  return isRemoteMounter(remote) ? buildStatsReader(ctx, remote) : undefined;
+  return remote === undefined ? undefined : buildStatsReader(ctx, remote);
 }
 
 /** 一行"面 · 次数"的读数（渲染归卡片）。 */

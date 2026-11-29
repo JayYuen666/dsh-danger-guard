@@ -1,5 +1,6 @@
 // build-host 防回归：danger-guard 的两份产物（host.js 与 settings.js，均由 build-host.mjs
-// 的 buildEntry 出）里跨包依赖必须保持 external 裸说明符，**且一个都不许被内联**。
+// 的 buildEntry 出）里 shared 的 /tool 在构建期被拆成 internal/tool/<module> 的裸说明符，
+// 其余依赖表里的包仍必须保持 external 裸说明符，一个都不许被内联。
 //
 // 为什么本包单独建一份：此前登记的已知缺口——danger-guard 是 9 个发布包里唯一没有
 // build-host 这条检查盯着的，它的 brandNumber 被内联进 host.js 时没人能发现。dsh-brand 这类值导入
@@ -7,13 +8,18 @@
 // "说明符在、函数体不在"两件事必须一起钉：只钉前者会在有人把它挪出外部化名单（只留 dev）时
 // 静默放行内联产物。
 //
+// shared/tool 的判据从「整条内联」改成「拆成 internal/tool/<module> 且不残留 /tool」：
+// 这不是回到源码深引，源码仍只写 /tool；构建器用官方 @rolldown/plugin-transform-imports
+// 按 shared/dist/tool-map.json 把真实用到的模块落成 external 裸说明符，
+// 因此同一进程里 9 个插件共享同一份 shared 模块实例。
+//
 // ⚠ 产物开 `minify: true` 之后，这两条判据的写法都变过（各有实测依据）：
 //   ①说明符判据必须**容忍空白**：minify 后是 `from"x"` 而不是 `from "x"`（早先一句
 //      "压缩后说明符双双消失"的结论就是被这个空格差异骗出来的 ——说明符一直在）。
 //   ② 内联判据必须是**结构性**的：minify 会 mangle 内联体的函数名（实测：故意不外部化
 //      dsh-brand 时，产物里 `brandNumber` 一次都查不到）⇒ 任何 `/function brandNumber\(/`
-//      式的文本判据都变成**永远通过**，而永远通过的闸门比没有闸门更坏。所以改成看 chunk 的
-//      `moduleIds`：本包源码全是绝对路径，依赖表里的包名一旦出现在那张清单里就是内联。
+//      式的文本判据都变成**永远通过**，而永远通过的闸门比没有闸门更坏。所以改成看构建报告
+//      交回的 `inlinedModules` 清单：依赖表里的包名一旦出现在那张清单里就是内联。
 //
 // settings.js 那条反向断言（**不**含 dsh-brand）同样是钉死的：实测设置半不导入 brand，
 // 若将来把 brand 用法挪进 settings-host.ts 而不补声明，这条会红而不是静默内联。
@@ -28,12 +34,32 @@ import { hostFreshnessEvidence } from "./host-freshness.ts";
 /** 残留的本地 .ts说明符。三种位置都要覆盖：`from "./x.ts"`、动态 `import("./x.ts")`、
  *  `require("./x.ts")`，以及无 from 的副作用导入 `import "./x.ts"`——它们在 node_modules 内
  *  同样让 Node 抛 ERR_UNSUPPORTED…，只认 `from` 一种写法会漏掉后三类而照绿。 */
+const SHARED = "@jayyuen66/dsh-plugin-shared";
+const SHARED_TOOL = `${SHARED}/tool`;
+const SHARED_INTERNAL_TOOL = `${SHARED}/internal/tool`;
+
 const LOCAL_TS_IMPORT = /(?:\bfrom|\bimport|\brequire)\s*\(?\s*["']\.{1,2}\/[^"']*\.ts["']/u;
 
 /** 该说明符是不是以**裸说明符**出现。`\s*` 是必须的：minify 去掉 `from "x"` 里的空格。 */
 const hasSpecifier = (code: string, specifier: string): boolean =>
   new RegExp(
     `from\\s*["']${specifier.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`)}["']`,
+    "u",
+  ).test(code);
+
+/** 该说明符是否以具名 import 出现；用来证明官方 transform 的 skipDefaultConversion 生效。 */
+const hasNamedImport = (code: string, specifier: string): boolean =>
+  new RegExp(
+    `import\\s*\\{[^}]*\\}\\s*from\\s*["']${specifier.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`)}["']`,
+    "u",
+  ).test(code);
+
+/** 该说明符是否以**没有绑定的副作用 import** 出现（minify 后写作 `import"x"`）。
+ *  shared 工具面已在 package.json 声明 sideEffects:false，构建器的 treeshake.moduleSideEffects
+ *  应把「tree shaking 后只剩副作用」的 external 导入整条删掉；留下它等于运行期白加载一个模块。 */
+const hasSideEffectImport = (code: string, specifier: string): boolean =>
+  new RegExp(
+    `import\\s*["']${specifier.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`)}["']`,
     "u",
   ).test(code);
 
@@ -76,17 +102,21 @@ const bareNameOf = (name: string): string => name.slice(name.lastIndexOf("/") + 
  *    `/repo/dsh-plugin-shared/lib/record.ts`），只能按目录段比对包名。 */
 function inlinedDependencies(inlinedModules: readonly string[]): string[] {
   const declared = declaredPackages();
-  return inlinedModules
-    .map((id) => {
-      const at = id.lastIndexOf("node_modules/");
-      if (at !== -1) {
-        const name = packageNameOf(id.slice(at + "node_modules/".length));
-        return declared.includes(name) ? name : undefined;
-      }
-      const segments = id.split(/[\\/]/u);
-      return declared.find((name) => segments.includes(bareNameOf(name)));
-    })
-    .filter((name): name is string => name !== undefined);
+  return [
+    ...new Set(
+      inlinedModules
+        .map((id) => {
+          const at = id.lastIndexOf("node_modules/");
+          if (at !== -1) {
+            const name = packageNameOf(id.slice(at + "node_modules/".length));
+            return declared.includes(name) ? name : undefined;
+          }
+          const segments = id.split(/[\\/]/u);
+          return declared.find((name) => segments.includes(bareNameOf(name)));
+        })
+        .filter((name): name is string => name !== undefined),
+    ),
+  ];
 }
 
 describe("danger-guard 两份 host 产物的外部化", () => {
@@ -96,9 +126,22 @@ describe("danger-guard 两份 host 产物的外部化", () => {
       hasSpecifier(host, "@deepseek-ai/dsh-brand"),
       "dsh-brand 必须外部化（规则 A：值导入落 peerDependencies，不进 dependencies）",
     );
+    assert.equal(
+      hasSpecifier(host, SHARED_TOOL),
+      false,
+      "shared/tool 必须已被构建期拆成 internal/tool/<module>，不得残留整条 barrel",
+    );
     assert.ok(
-      hasSpecifier(host, "@jayyuen66/dsh-plugin-shared/lib/record"),
-      "shared/record 必须外部化（isRecord 是跨包单点）",
+      hasSpecifier(host, `${SHARED_INTERNAL_TOOL}/record`),
+      "shared 的 record 模块必须以 internal/tool/record 的裸说明符出现（external 共享实例）",
+    );
+    assert.ok(
+      hasNamedImport(host, `${SHARED_INTERNAL_TOOL}/record`),
+      "官方 transform 必须保留具名 import（skipDefaultConversion），不能把内部模块当 default",
+    );
+    assert.ok(
+      hasSpecifier(host, `${SHARED_INTERNAL_TOOL}/tool-events`),
+      "shared 的 tool-events 模块必须以 internal/tool/tool-events 的裸说明符出现",
     );
     // 预检（Phase 2）新增的第二枚值导入：注入消息用官方 createUserMessage。它落在
     // peerDependencies（与 dsh-brand 同一种做法）——内联的代价和 brandNumber 一样：每包各持
@@ -108,11 +151,12 @@ describe("danger-guard 两份 host 产物的外部化", () => {
       "dsh-llm 必须外部化（预检注入用它的 createUserMessage）",
     );
     // 名字判据在 minify 下失效（见文件头），所以这一半改成看**打进了哪些模块**：
-    // 依赖表里的包名出现在 chunk 里 = 它被内联了。
+    // 依赖表里的包名出现在 chunk 里 = 它被内联了。shared 的 /tool 已改为 external 的
+    // internal/tool/<module>，因此这里应为空集。
     assert.deepEqual(
       inlinedDependencies(inlinedModules),
       [],
-      "host.js 内联了依赖表里的包（external 名单被挪动了？）",
+      "shared 的 /tool 已拆成 external 子路径；依赖表里的包一个都不该被内联",
     );
     // 正向锚：清单非空且含本包入口，否则上面的空集断言会在构建器交回空清单时失去校验作用。
     assert.ok(
@@ -122,11 +166,22 @@ describe("danger-guard 两份 host 产物的外部化", () => {
     assert.equal(LOCAL_TS_IMPORT.test(host), false, "不得残留 ./x.ts 说明符");
   });
 
-  it("settings.js：shared 与 schemastery 外部化、不含 dsh-brand、也不内联依赖", async () => {
+  it("settings.js：shared/tool 已拆成 internal/tool、schemastery 外部化、不含 dsh-brand", async () => {
     const { code: settings, inlinedModules } = await buildSettingsReport();
+    assert.equal(
+      hasSpecifier(settings, SHARED_TOOL),
+      false,
+      "settings.js 不得残留 shared/tool 整条 barrel",
+    );
     assert.ok(
-      hasSpecifier(settings, "@jayyuen66/dsh-plugin-shared/lib/record"),
-      "settings.js 的 shared/record 必须外部化",
+      hasSpecifier(settings, `${SHARED_INTERNAL_TOOL}/record`),
+      "settings.js 的 isRecord 必须走 internal/tool/record 的 external 裸说明符",
+    );
+    assert.equal(
+      hasSideEffectImport(settings, `${SHARED_INTERNAL_TOOL}/placeholder`),
+      false,
+      "shared 工具面声明 sideEffects:false；tree shaking 后只剩副作用的 placeholder 导入" +
+        "必须被 treeshake.moduleSideEffects 删掉，不能留成运行期的一次空加载",
     );
     assert.ok(
       hasSpecifier(settings, "@deepseek-ai/schemastery"),
@@ -137,7 +192,11 @@ describe("danger-guard 两份 host 产物的外部化", () => {
       false,
       "设置半不导入 dsh-brand；出现说明符说明有人挪了 brand 用法却没补声明",
     );
-    assert.deepEqual(inlinedDependencies(inlinedModules), [], "settings.js 内联了依赖表里的包");
+    assert.deepEqual(
+      inlinedDependencies(inlinedModules),
+      [],
+      "shared 已改为 external 子路径；依赖表里的包一个都不该被内联",
+    );
     assert.ok(
       inlinedModules.some((id) => /[\\/]settings-host\.ts$/u.test(id)),
       "内联清单必须含设置入口源码",
@@ -149,7 +208,7 @@ describe("danger-guard 两份 host 产物的外部化", () => {
 describe("inlinedDependencies 的路径判定", () => {
   it("工作区软链折出的真实路径按目录段认出（不依赖 node_modules/ 字样）", () => {
     assert.deepEqual(inlinedDependencies(["/repo/packages/dsh-plugin-shared/lib/record.ts"]), [
-      "@jayyuen66/dsh-plugin-shared",
+      SHARED,
     ]);
   });
 

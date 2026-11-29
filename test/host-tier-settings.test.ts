@@ -25,14 +25,14 @@ import { DEFAULT_BIG_EDIT_CHARS, DEFAULT_SMALL_EDIT_CHARS } from "../lib/fact-ga
 // SessionSeq 的 `brand` 标记都在夹具里补一次）；fx 前缀避开与 makeEvents() 交出的局部 `call` 遮蔽。
 import { call as fxCall, result as fxResult } from "./fixtures/events.ts";
 // 事件类型与生产代码（host.ts）同源：官方判别联合由 shared 具名 re-export。
-import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/lib/tool-events";
+import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/tool";
 
 // ── 轻量宿主替身（同 test/host.test.ts契约，只实现本用例用到的类型）──────────
 interface MockCtx {
   tools: {
     guard: (fn: (exec: { name?: string; arguments?: unknown }) => string | undefined) => () => void;
   };
-  /** 0.1.7 的 settings 面：拦截半只调 describe()（locale 偏好读取接口）。 */
+  /** 当前宿主的 settings 面：拦截半只调 describe()（locale 偏好读取接口）。 */
   settings: {
     describe: () => { ns: string; value: unknown; revision: number }[];
   };

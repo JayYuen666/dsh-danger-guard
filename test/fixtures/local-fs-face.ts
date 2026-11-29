@@ -12,7 +12,7 @@
 //  - `listDir` 逐子项解析 target，因此子项身份探不到时整层列不成（FsLocal 就是这么实现的）；
 //  - `readByteRange` 是"窗口即上界"的那一位：读 `[offset, offset+length)`，文件更短就给短的；
 //  - `processPath` 交出该执行世界里能打开的绝对路径（FsLocal 的实现就是 `String(target.targetKey)`，
-//    lib/index.js:789-791——本地后端的 targetKey 正是 realpath，所以这一形与本机
+//    lib/index.js——本地后端的 targetKey 正是 realpath，所以这一形与本机
 //    `realpathSync` 同值；换到 sandbox/ssh 后端时它说的才是另一份盘）。
 import { lstat, open, readdir, realpath, stat } from "node:fs/promises";
 import type { Stats } from "node:fs";
@@ -215,7 +215,7 @@ export function localFsFace(fail: LocalFsFailures = {}): PreflightFs {
     },
     processPath(target): string {
       throwIf(fail.processPathThrows);
-      // 与 FsLocal 逐字同形（lib/index.js:789-791）：本地后端的 targetKey 就是 realpath。
+      // 与 FsLocal 逐字同形（lib/index.js）：本地后端的 targetKey 就是 realpath。
       return String(target.targetKey);
     },
   };

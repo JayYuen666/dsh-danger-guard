@@ -20,7 +20,7 @@
 // - 引号感知：单/双引号内的分隔符不切分，避免误伤合法命令；
 // - **词法按 POSIX 规则，不按空白**：`git commit "--no-verify"`、`rm "-rf" ~`、`"rm" -rf ~`
 //   在真 shell 里都是生效写法（实测真 git 2.54 对前者**钩子未运行且提交成功**），故切词、
-//   断段、结构视图三处共用 lib/command-segments.ts 的同一套词法器，不在判据里各自 `/\s+/` 直切；
+//   断段、结构视图与未闭合引号检查四处共用 lib/command-segments.ts 的同一套词法器，不在判据里各自 `/\s+/` 直切；
 // - 执行上下文同判：包装词（sudo/env/time/xargs…）与**嵌套 shell 的 `-c` 体**都不改变命令性质——
 //   四类规则对递归取出的体内命令同样适用（下钻深度有界）；段头是 PowerShell 家族时，
 //   它的 `-c`/`-Command` 体按 join 语义取出并**强制按 Windows 读法判**（段头就是执行器身份）；
@@ -28,6 +28,7 @@
 //   真实路径（realpath / 后端进程路径）由本包的宿主侧（host.ts）解析后一并送进来，
 //   lib 侧不 import `node:fs`——判定因此始终是纯函数，"解析这一步出过错"也算不进结论里。
 
+import { escapeRegExp } from "@jayyuen66/dsh-plugin-shared/tool";
 import os from "node:os";
 import path from "node:path";
 // 段边界这一层单列在 lib/command-segments.ts：四类规则都只在"段"上判定，断在哪里与判成什么无关。
@@ -70,7 +71,7 @@ export type { Fix, FixRole } from "./fix.ts";
 /**
  * 命中规则的标识 = lib/messages.ts 文案表的键（宿主按键取当前语言的拒绝理由，
  * 写清楚替代方案，模型可直接改写命令）。
- * `nestedShellUnconfirmed` 与其余四条的**性质**不同：其余四条 = 已确认命中危险模式
+ * `nestedShellUnconfirmed` 与其余**已确认危险**的键**性质**不同：后者 = 已确认命中危险模式
  * （改命令即可），本条 = 看不见里面那条命令（既不是危险也不是安全，只能找人拍板）。
  * 宿主据此把教训上报分成两种签名（危险形态 vs 认不准先确认），不再比对文案字符串。
  */
@@ -161,8 +162,8 @@ export interface BashVerdict {
  * 为什么必须是**一张表**而不是给 `BashVerdict` 加个字段：
  * 1. `tools.guard` 是**同步**谓词，而 `ApprovalService.request()` 返回 Promise ——
  *    需确认这一档在 guard 里**物理上做不到**，只能落在 pre-execute 瀑布上。
- * 2. 宿主在审批放行之后**仍会再跑一次 guard**（installed dsh-tools `lib/index.js:3239`：
- *    `decision.kind === 'allow' ? this.guardReason(exec) : decision.reason`）。于是只要
+ * 2. 宿主在审批放行之后**仍会再跑一次 guard**（installed dsh-tools 的 `guardReason` 分支）：
+ *    `decision.kind === 'allow' ? this.guardReason(exec) : decision.reason`。于是只要
  *    同一枚键**同时**被两档认领，用户点了"允许"之后还是会被同步 guard 拒掉 —— 审批形同虚设。
  * 3. 这张表的类型是 `Record<BashDenialKey, RuleTier>`，两条性质由它**结构性**保证：
  *    **加了规则键却忘了定档** = 编译错误；**一枚键同时属于两档** = 同一格塞不进两个值。
@@ -807,7 +808,7 @@ const BUILD_SUBS = new Set(["build"]);
  *  vite 把参数当 root 目录起 dev server），白名单才不会开新逃逸口：
  *  - `vite optimize`：vite 8 的 CLI 仍把它注册成真命令——"pre-bundle dependencies
  *    (deprecated, the pre-bundle process runs automatically …)"，预打包结束即退出
- *    （node_modules/vite/dist/node/cli.js:789）；
+ *    （node_modules/vite/dist/node/cli.js）；
  *  - `next lint` / `nuxt prepare`：官方 CLI 的一次性子命令（lint 跑完即出、
  *    prepare 生成 .nuxt 类型后退出），都不是长驻服务。 */
 const ONE_SHOT_SUBS: Readonly<Record<string, readonly string[]>> = {
@@ -1676,10 +1677,6 @@ const HOME_VAR_RE = /^\$HOME\b/u;
  * 与既有 `~`/`~/` 两条一样**不随方言退出**：pwsh 里 `~bob/x` 也拦，见测试「方言不放松 POSIX 判据」。
  */
 const USER_HOME_RE = /^~[A-Za-z_][\w-]*\//u;
-
-/** 把一枚字面串转成可嵌进正则的形式（家目录里可能有 `.` 或 `+` 这类字符）。 */
-const escapeRegExp = (value: string): string =>
-  value.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 
 /** 家目录下的**深层普通后代**（相对部分形如 `a/b/…` 且不含 `..`）：日常清理目标。 */
 function isDeepHomeDescendant(target: string, home: string): boolean {
@@ -2695,7 +2692,7 @@ const BODY_CARRYING_WRAPPERS = new Set(["su", "runuser"]);
 /** shell 的 `-c`，含与短选项的合写（`-lc` / `-ic` / `-xc`）：其后第一词是命令串。 */
 const SHELL_C_FLAG = /^-[A-Zabd-z]*c[A-Za-z]*$/u;
 
-/** **PowerShell 家族**段头。`.exe` 形同判是本轮定的规则：`powershell.exe` 才是 Windows 上
+/** **PowerShell 家族**段头。`.exe` 形同判：`powershell.exe` 才是 Windows 上
  *  模型最常照抄的名字，而"`.exe` 算不算命令词"这条只在这一个家族上放宽——`cmd.exe` 仍
  *  按已登记边界处理（见 README 已知边界①）。名字比较一律先转小写：Windows 的命令名
  *  与旗标都大小写不敏感（`PowerShell`、`-COMMAND` 都合法），而 POSIX 那几张表按原形比。 */

@@ -4,34 +4,40 @@
 // 构建 host 产物（host.js + settings.js）：每个入口单独一次 rolldown（不是同一次多输入——
 // 多输入会把 lib/settings-schema.ts 提成共享 chunk，本包要的是两个自包含单文件），落在
 // **包根**（与源码同目录，故 `import.meta.dirname` 的语义与源码态完全一致）。
-// 编排（依赖段外部化、输出守卫、region 路径规范化、moduleIds 结构性判据）统一实现在
+// 编排（依赖段外部化、输出守卫、moduleIds 结构性判据）统一实现在
 // @jayyuen66/dsh-plugin-shared/lib/build-host，一处可改；本文件只声明产物表、生成头与本仓
 // 的两件取舍：minify（装载器只 import() 文本，注释与空白是真实装载成本）与装饰器预转换
 // （为什么必须有：见 shared/lib/decorator-lowering.ts 的文件头）。
-// minify 下 `//#region` 标记不再出现，规范化是空操作但保留（压的是「cwd 泄漏进产物」这条
-// 性质，rolldown 一旦恢复标记就立刻重新需要）；内联体的函数名会被 mangle，任何「某函数体
+// minify 下 `//#region` 标记不再出现；内联体的函数名会被 mangle，任何「某函数体
 // 没被内联」的文本判据都会无条件通过，跨包外部化的门禁因此走**结构性判据**：buildHostReport /
 // buildSettingsReport 交回 chunk 的内联模块 id 清单，由用例对着 package.json 的依赖表判
 // 「一个都没进来」。
-// 不产 .d.ts：插件包对外没有 TS API——dsh 按包名载入运行，没有人 import 它。
+// `/tool` 的按模块拆分由官方 `@rolldown/plugin-transform-imports` 完成；它不覆盖的
+// type-only 收窄、入口形状与再导出守卫三件收在 shared 的 build-tool-imports，本仓只注入
+// 官方插件与本仓的 parseAst。
 import path from "node:path";
 import { createRequire } from "node:module";
 import { rolldown } from "rolldown";
+import { parseAst } from "rolldown/parseAst";
+import transformImports from "@rolldown/plugin-transform-imports";
 import { rolldownDecorators } from "@jayyuen66/dsh-plugin-shared/lib/decorator-lowering";
 import { buildHostEntries } from "@jayyuen66/dsh-plugin-shared/lib/build-host";
+import { toolImportTransform } from "@jayyuen66/dsh-plugin-shared/lib/build-tool-imports";
 import { invokedDirectly, writeArtifact } from "@jayyuen66/dsh-plugin-shared/lib/build-artifacts";
 
 export { singleEntryChunk } from "@jayyuen66/dsh-plugin-shared/lib/build-artifacts";
 
 const root = import.meta.dirname;
+const require = createRequire(import.meta.url);
 
 // 装饰器降级要一枚 tsc：接受标准装饰器语法的只有 tsc 自己（rolldown 原样保留 `@Remote(…)`
 // 写出非法 JS）。入口在本仓解析后注入 —— shared 不能替消费方解析它自己没声明的依赖。
-const tscEntry = path.join(
-  path.dirname(createRequire(import.meta.url).resolve("typescript/package.json")),
-  "bin",
-  "tsc",
-);
+const tscEntry = path.join(path.dirname(require.resolve("typescript/package.json")), "bin", "tsc");
+
+/** 装饰器门槛用的解析器：注入本仓的 rolldown parseAst（shared 不声明 rolldown 依赖，
+ *  与 tscEntry 同一条纪律）。
+ *  @type {import("@jayyuen66/dsh-plugin-shared/lib/decorator-lowering").ParseSourceAst} */
+const parseSource = (code, id) => parseAst(code, { lang: "ts" }, id);
 
 /** 两个产物的写到磁盘名（构建、查表与门禁多处共用，钉成常量防漂移）。 */
 const HOST_OUTPUT = "host.js";
@@ -66,8 +72,13 @@ async function buildAll() {
   cachedBuild ??= buildHostEntries({
     root,
     rolldown,
+    // /tool 不再内联：官方 transform 把它拆成 internal/tool/<module> 的具名外部导入，
+    // 各插件不再各自打包 shared；同一版本时 Node 只加载一次，/client 仍保持 external。
     minify: true,
-    plugins: [rolldownDecorators({ tscEntry })],
+    plugins: [
+      rolldownDecorators({ tscEntry, parseAst: parseSource }),
+      ...toolImportTransform({ transformImports, parseAst }),
+    ],
     entries: ENTRIES,
   });
   return cachedBuild;

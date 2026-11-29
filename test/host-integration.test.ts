@@ -7,7 +7,7 @@
 //  - deny 的物化：理由被写成 `Error: <理由>` 的 `isError` 结果，模型收到的不是静默失败；
 //  - `additionalContexts` 在真 dispatch 的结果的类型上到底存不存在、能不能与别的插件的上下文并存；
 //  - guard 拿到的是**模型字面量**（深冻结，宿主不注入 realpath 形——全仓 grep `resolvedPaths`
-//    零命中，路径解析在工具体内，见 packages/fs/tool-fs/src/read-target.ts:25），
+//    零命中，路径解析在工具体内，见 packages/fs/tool-fs/src/read-target.ts），
 //    所以软链/相对路径那两处能拦住靠的是本包自己的 realpathOf，这条依赖只写在注释里不算数；
 //  - **直接 `ctx.tools.execute` 不写会话日志**（只有 agent loop 会 appendToolCall）：
 //    于是"模型自己检索过"这类凭证在这一层必然读不到，只有预检的发送水位能顶。

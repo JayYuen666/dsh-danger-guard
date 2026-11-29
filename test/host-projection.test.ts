@@ -22,7 +22,7 @@ import { mountLedgerReader } from "../lib/projection-reader.ts";
 import type { LedgerReadFace, ProjectionsRegistry } from "../lib/projection-reader.ts";
 // 替身台账：沿单元自己的 init/apply 折（test/ledger-fold.ts），与官方 drive 同一条路。
 import { foldLedger } from "./ledger-fold.ts";
-import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/lib/tool-events";
+import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/tool";
 import { call as fxCall, result as fxResult } from "./fixtures/events.ts";
 
 /** 夹具 cwd：按平台根拼（写死 `/w/proj` 在 Windows 上没有盘符）。 */

@@ -60,6 +60,38 @@ function displayReasonWithNote(
   return out;
 }
 
+/** 模型侧那句「规则本文 + 本档位说明」；弹窗文案与它同源（见 `displayReasonWithNote`）。 */
+function reasonWithNote(
+  key: BashDenialKey,
+  facts: PolicyFacts,
+  messages: DangerGuardMessages,
+): string {
+  return modeNoteApplies(facts, key)
+    ? `${messages[key]}\n${messages[modeNoteKeyOf(facts)]}`
+    : messages[key];
+}
+
+/**
+ * 目标型读取命中的审批请求：`read` / `read_image` / MCP 读工具没有命令原文，`command`
+ * 位置交给**被读目标**，去重与教训签名因此仍是「同一件事的同一枚键」。
+ *
+ * 与 {@link askRequestOf} 共用同一份 `reasonWithNote` 与 `displayReasonWithNote`：
+ * 任一处改了档位说明的接法，另一处不会静默说另一套话。
+ */
+export function targetAskRequestOf(
+  key: BashDenialKey,
+  target: string,
+  facts: PolicyFacts,
+  messages: DangerGuardMessages,
+): AskRequest {
+  return {
+    key,
+    command: target,
+    reason: reasonWithNote(key, facts, messages),
+    displayReason: displayReasonWithNote(key, facts),
+  };
+}
+
 /**
  * 这次调用该不该走审批？该的话，两句话分别是什么。
  *
@@ -103,9 +135,7 @@ export function askRequestOf(
       // 看到的那句说的是同一件事，不会一方说"需确认"、另一方说"已拒绝"。
       // 档位说明两处都接上：模型侧读得到"这是哪一档、为什么这一档要问"，用户在弹窗里
       // 也读得到——只接 `reason` 会让弹窗退回旧文案。
-      reason: modeNoteApplies(facts, key)
-        ? `${messages[key]}\n${messages[modeNoteKeyOf(facts)]}`
-        : messages[key],
+      reason: reasonWithNote(key, facts, messages),
       displayReason: displayReasonWithNote(key, facts),
     };
   }

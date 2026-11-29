@@ -228,6 +228,21 @@ describe("sandboxDropsOf：『包不住可写根』才让路（核心安全判�
     assert.equal(sandboxDropsOf(scope, [asOsPath("/Users")]), true);
   });
 
+  it("同一路径的不同拼写也算「包住」：尾分隔符与 Windows 大小写都不许让路", () => {
+    // 曾经把路径同一性交给 `root !== target`：`/w/proj/` 与 `c:\w\proj` 会被当成
+    // "两个互不重叠的路径"，于是 `rm -rf` 被判成沙箱完全覆盖而放行，而工作区根恰恰
+    // 是 `workspace-write` 允许写的地方。同一性现在由 `relative` 的空串判。
+    const scope = scopeOf(WRITABLE_MODE);
+    assert.ok(scope !== undefined);
+    assert.equal(sandboxDropsOf(scope, [asOsPath(`${WORKSPACE}${path.sep}`)]), false);
+    const winScope: SandboxScope = { mode: WS_MODE, roots: [asOsPath(String.raw`C:\w\proj`)] };
+    assert.equal(
+      sandboxDropsOf(winScope, [asOsPath(String.raw`c:\w\proj`)], path.win32),
+      false,
+      "仅大小写不同仍是同一个目录",
+    );
+  });
+
   it("根目录那一支单独钉住：`/` 必须被判成『包住一切』", () => {
     // 踩过的坑：`"${candidate}/"` 对 `candidate = "/"` 拼出 `"//"`，`startsWith` 永远不成立，
     // 于是 `rm -rf /` 会被判成"包不住可写根"而**让路一次全盘删除**。

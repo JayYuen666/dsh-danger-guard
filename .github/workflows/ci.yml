@@ -194,6 +194,10 @@ jobs:
           mkdir -p /tmp/probe && cd /tmp/probe
           npm init -y >/dev/null
           # 不传 --legacy-peer-deps：那正是本包 peer 面能不能被默认安装语义吃下去的判据。
+          # 这里刻意保留 `npm install` 而不是改成 `npm ci`：ci 需要先有一份 lockfile，
+          # 而本探针要验的就是“没有 lockfile 时 npm 默认怎么解析 peer”。这会留下一条
+          # Scorecard Pinned-Dependencies 的 `npmCommand` 告警；它是探针语义的已知代价，
+          # 不靠换命令或藏到脚本里绕过扫描。
           npm install "$tarball" --no-audit --no-fund
       - name: 装载探针（入口形状 + bundle patch 随包）
         run: |
@@ -308,7 +312,7 @@ jobs:
           # 后续步骤会跑仓库自己的 install/构建/测试脚本，也就跑得到依赖里的脚本。
           persist-credentials: false
       - name: 依赖审查
-        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           # 高危即拦；低危只记录，否则一次上游披露会把所有仓的门都堵上。
           fail-on-severity: high

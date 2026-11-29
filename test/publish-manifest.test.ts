@@ -15,11 +15,10 @@
 // 「`~someone/x` 展开成 `/Users/<user>/x`」的举例（原文用的是作者本机账号名），会被打包器
 // 原样搬进随包发布的 `host.js`，于是本机用户名出现在公共 tarball 里。正则要求路径段以字母
 // 数字开头，所以上面这个占位写法不命中——本仓注释里的 `<home>`、`<posix home>` 同属这个约定。
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { listDeclarations } from "../build-types.mjs";
 
 const pkgDir = path.join(import.meta.dirname, "..");
 
@@ -206,9 +205,6 @@ const ALWAYS_SHIPPED = ["package.json", "README.md", "README.zh-CN.md", "LICENSE
  */
 const THIRD_PARTY_NOTICES = "THIRD_PARTY_NOTICES.md";
 
-/** 声明入口（package.json 的 `types` 指向它），也是「types/ 是否产出」的存在性锚点。 */
-const DECLARATION_ENTRY = "types/host.d.ts";
-
 /**
  * 读 manifest 与它应当发出去的文件清单。
  *
@@ -297,40 +293,6 @@ function blankStrings(text: string): string {
   return out;
 }
 
-/** 把注释抹成空格、字符串原样保留：JSDoc 里的示例不是说明符。 */
-function blankComments(text: string): string {
-  let out = "";
-  let quote = "";
-  let i = 0;
-  while (i < text.length) {
-    const ch = text[i] ?? "";
-    if (quote !== "") {
-      const { next, quote: nextQuote } = stepQuoted(text, i, quote);
-      out += text.slice(i, next);
-      i = next;
-      quote = nextQuote;
-    } else if (ch === '"' || ch === "'" || ch === "`") {
-      quote = ch;
-      out += ch;
-      i += 1;
-    } else if (ch === "/" && text[i + 1] === "/") {
-      const newline = text.indexOf("\n", i);
-      const end = newline === -1 ? text.length : newline;
-      out += " ".repeat(end - i);
-      i = end;
-    } else if (ch === "/" && text[i + 1] === "*") {
-      const close = text.indexOf("*/", i + 2);
-      const end = close === -1 ? text.length : close + 2;
-      out += text.slice(i, end).replaceAll(/[^\n]/gu, " ");
-      i = end;
-    } else {
-      out += ch;
-      i += 1;
-    }
-  }
-  return out;
-}
-
 /** 提取行注释与块注释（输入里的字符串内容已抹空）。 */
 function commentsOf(code: string): string[] {
   const comments: string[] = [];
@@ -390,14 +352,9 @@ describe("发布形态", () => {
   });
 
   it("入口一律指向构建产物，源码目录不参与发布", async () => {
-    // `.d.ts` 是**产物**不是源码：`types/host.d.ts` 由 `build:types` 从 TS 源码 emit 出来，
-    // 与 host.js 同为构建结果。`/\.tsx?$/u` 会把它一并判成源码，于是这道门在补上 `types`
-    // 入口后自己先红了（实测报「types 不该指源码」）。负向后顾把声明排除掉，其余仍按源码禁
-    // ——`host.ts` / `lib/x.ts` 指进来照样红。
-    const SOURCE_SUFFIX = /(?<!\.d)\.tsx?$/u;
     const { manifest } = await readSurface();
     for (const target of entryFiles(manifest)) {
-      expect(target.file, `${target.label} 不该指源码`).not.toMatch(SOURCE_SUFFIX);
+      expect(target.file, `${target.label} 不该指源码`).not.toMatch(/\.tsx?$/u);
     }
   });
 
@@ -416,104 +373,20 @@ describe("发布形态", () => {
     ).toBe(true);
   });
 
-  it("声明入口存在，且 types/ 真的产出了声明文件", async () => {
-    // 存在性锚点：`types` 字段指向的文件若不在，npm 页面与 tsserver 都只会静默退化成
-    // 「无类型模块」，不会有任何报错——这类故障没有任何运行期信号，只能在这里钉住。
-    expect(existsSync(path.join(pkgDir, DECLARATION_ENTRY)), `${DECLARATION_ENTRY} 不存在`).toBe(
-      true,
-    );
-    const produced = await listDeclarations(path.join(pkgDir, "types"), "");
-    expect(produced.length, "types/ 至少该产出一个声明文件").toBeGreaterThan(0);
-  });
-
   it("包根的每一份 .md 都在发布名单里（npm 只自动附带 README* 与 LICENSE）", async () => {
     // 一次性封住这一类陷阱，而不是每加一份文档就补一条断言。踩过的两次：
     // `THIRD_PARTY_NOTICES.md` 与 `CHANGELOG.md` 都不在 npm 的无条件附带清单里（见
     // {@link ALWAYS_SHIPPED} 的实测），忘了写进 `files` 就静默不随包分发——npm 页面看不出
     // 任何异常，只有真正去找那份文件的人才会发现它不在。
     const { shipped } = await readSurface();
+    // SECURITY.md 是仓库治理文件（GitHub 从仓库根读取），刻意不随包发布——npm 也不自动
+    // 附带它，进 tarball 只会多一份冗余；哪天要随包发，写进 files 即可回到这条判据。
     const docs = readdirSync(pkgDir)
-      .filter((name) => name.endsWith(".md"))
+      .filter((name) => name.endsWith(".md") && name !== "SECURITY.md")
       .toSorted();
     expect(docs.length, "包根至少该有一份 .md").toBeGreaterThan(0);
     for (const doc of docs) {
       expect(shipped.has(doc), `${doc} 不在发布面：写进 files，或确认它本就不该随包发`).toBe(true);
-    }
-  });
-
-  it("声明不比它派生的源码旧（types 不能停在上一版源码上）", async () => {
-    // 为什么按时间判而不是比对导出名：声明由 `build-types.mjs` 从 host.ts / settings-host.ts /
-    // lib/*.ts emit 出来，所以「声明过期」这件事的**充要**表现就是这批源文件里至少有一个
-    // 比声明新——build:types 没跑、或跑了但失败。比对导出名需要真去 import 产物，于是这道门
-    // 反过来依赖 build 已经跑过；而 `vitest run` 单跑时产物可能压根不存在。
-    // 试过按导出名比，失败得更早也更没道理：模块的具名导出是 apply / ConfigSchema / default，
-    // 与文件名 settings 毫无对应关系，按文件名推出来的导出名是假的。
-    const produced = await listDeclarations(path.join(pkgDir, "types"), "");
-    expect(produced.length, "types/ 至少该产出一个声明文件").toBeGreaterThan(0);
-    // 取最旧的一份：只看 host.d.ts 时，settings-host.d.ts 或 lib 下的声明单独过期会被漏掉。
-    const declaredAt = Math.min(
-      ...produced.map((file) => statSync(path.join(pkgDir, "types", file)).mtimeMs),
-    );
-    // 声明的依赖：产出这批声明的那批输入。lib/ 下任一文件变新都算过期。
-    const sources = [
-      "host.ts",
-      "settings-host.ts",
-      ...readdirSync(path.join(pkgDir, "lib"))
-        .filter((name) => name.endsWith(".ts"))
-        .map((name) => path.join("lib", name)),
-    ];
-    const stale = sources.filter((rel) => statSync(path.join(pkgDir, rel)).mtimeMs > declaredAt);
-    expect(
-      stale,
-      `types/ 比这些源文件旧：${stale.join("、")}——请运行 npm run build:types`,
-    ).toStrictEqual([]);
-  });
-
-  it("声明产物不含本机绝对路径或包管理器内部路径", async () => {
-    // 声明会原样进 tarball，而 tsc 常把 rootDir 之外解析到的真实路径写进类型里
-    // （`typeof import("/Users/…/node_modules/…")`）。那是构建机的家目录，不该发出去。
-    const produced = await listDeclarations(path.join(pkgDir, "types"), "");
-    // 包管理器内部路径：`.pnpm/` 是 pnpm 的内容寻址目录名，出现在声明里说明类型是从
-    // 硬链接路径解析来的，消费方在自己机器上解析不到。
-    const forbidden: readonly RegExp[] = [
-      // 只认绝对路径：前一位不是词字符或点号，避免误伤合法的相对说明符`./home/…`。
-      /(?<![\w.])\/(?:Users|home|root|mnt)\//u,
-      /\b[A-Za-z]:[\\/](?:Users|Documents and Settings)[\\/]/u,
-      /\.pnpm[\\/]/u,
-      /node_modules[\\/]\.pnpm/u,
-    ];
-    const texts = await Promise.all(
-      produced.map(async (file) => ({
-        file,
-        text: await readFile(path.join(pkgDir, "types", file), "utf8"),
-      })),
-    );
-    for (const { file, text } of texts) {
-      for (const pattern of forbidden) {
-        expect(
-          pattern.test(text),
-          `types/${file} 命中 ${pattern}：声明里带了构建机的本机路径`,
-        ).toBe(false);
-      }
-    }
-  });
-
-  it("声明里的相对说明符都指向产物后缀（消费方才解析得到）", async () => {
-    // build-types.mjs 的存在理由：源码按 NodeNext 写 `./lib/x.ts`，tsc 会把这个说明符原样
-    // 抄进 .d.ts，而包里没有 `lib/x.ts`（只有 `types/lib/x.d.ts`）。留着 `.ts` 后缀，
-    // 消费方解析 `types/host.d.ts` 就会指向一个不存在的文件。
-    const produced = await listDeclarations(path.join(pkgDir, "types"), "");
-    const texts = await Promise.all(
-      produced.map(async (file) => ({
-        file,
-        text: await readFile(path.join(pkgDir, "types", file), "utf8"),
-      })),
-    );
-    for (const { file, text } of texts) {
-      expect(
-        /from\s+["']\.{1,2}\/[^"']*\.ts["']/u.test(blankComments(text)),
-        `types/${file} 的相对说明符仍指源码 .ts，消费方解析不到：请运行 npm run build:types`,
-      ).toBe(false);
     }
   });
 });
@@ -523,16 +396,17 @@ const DSH_PREFIX = "@deepseek-ai/dsh-";
 
 describe("宿主依赖的版本形状（升级防线）", () => {
   it("@deepseek-ai/* 一律不进 dependencies：装出去会在宿主进程里物化第二份", async () => {
-    // 钉的是「全绿但宿主瘫痪」这一类坑，别把它当风格偏好，更别把它「恢复」回去。本插件装进
-    // 消费方 profile 的 pnpm 配置是 `nodeLinker: hoisted` 且 `autoInstallPeers: false`，所以
+    // 钉的是「装出去就并出第二份宿主代码」这一类坑，别把它当风格偏好，更别把它「恢复」回去。
+    // 本插件装进消费方 profile 的 pnpm 配置是 `nodeLinker: hoisted` 且 `autoInstallPeers: false`，所以
     // `dependencies` 里每一枚 @deepseek-ai/* 都会被落成**真实目录**，与宿主进程已经加载的那份
-    // 并存在一起。而 `@deepseek-ai/dsh-tools` 的 TOOL_RUNTIME_SCHEDULER 是普通 Symbol（不是
-    // Symbol.for），符号身份按模块实例计算：宿主的 dsh-agent-loop 用自己那份的 Symbol 去读
-    // 由 profile 副本挂载出来的 ToolRuntime，得到 undefined，于是 `.prepare(...)` 在**每一次**
-    // 原生工具调用上抛 "Cannot read properties of undefined (reading 'prepare')"，整个 profile
-    // 的工具一起失效。构建、类型检查与本包测试在此之前全部照绿，判据只能落在 manifest 面上。
-    // 本包确有两枚宿主包是运行期值导入（host.js 导入 dsh-brand 与 schemastery，settings.js 导入
-    // schemastery），但那两枚落 peer 就够了：说明符由宿主那一份解析，peer 与 dev 都不进 profile。
+    // 并存在一起。这条契约当初钉住的具体失效落在宿主 0.2.2 线上：那时的 `@deepseek-ai/dsh-tools`
+    // 用一枚普通 Symbol（不是 Symbol.for）作工具运行期调度键（TOOL_RUNTIME_SCHEDULER），符号身份
+    // 按模块实例计算，profile 副本接不上宿主的调度槽，原生工具调用逐次失败——构建、类型检查与
+    // 本包测试在此之前全部照绿，判据只能落在 manifest 面上。该调度键已随宿主的重构移除
+    // （0.2.3 线源码已无此符号），契约保留的理由不变：本包只经宿主自己那一份消费宿主代码。
+    // 本包的运行期值导入不止两枚：host.js 导入 dsh-brand、dsh-llm、dsh-typert-protocol 与
+    // schemastery，settings.js 导入 schemastery；它们都落 peer 就够了：说明符由宿主那一份解析，
+    // peer 与 dev 都不进 profile。
     const { manifest } = await readSurface();
     const leaked = Object.keys(manifest.dependencies ?? {}).filter((name) =>
       name.startsWith("@deepseek-ai/"),

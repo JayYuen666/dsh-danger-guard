@@ -1,0 +1,205 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="720" viewBox="0 0 1180 720" role="img" aria-labelledby="title desc" font-family="Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+  <title id="title">dsh-danger-guard 能力地图</title>
+  <desc id="desc">六类功能面：命令安全、文件安全、首次编辑证据、权限与审批、可观测性、集成入口。</desc>
+  <defs>
+    <linearGradient id="bgLight" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#eef4ff"/>
+      <stop offset="0.55" stop-color="#f8fafc"/>
+      <stop offset="1" stop-color="#eef2f7"/>
+    </linearGradient>
+    <linearGradient id="bgDark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#070b16"/>
+      <stop offset="0.55" stop-color="#0b1220"/>
+      <stop offset="1" stop-color="#111827"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#658eff" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#658eff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowViolet">
+      <stop offset="0" stop-color="#8b5cf6" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="iconLight" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#eef4ff"/>
+      <stop offset="1" stop-color="#e0e7ff"/>
+    </linearGradient>
+    <linearGradient id="iconDark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#172554"/>
+      <stop offset="1" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="tagLight" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#eef4ff"/>
+      <stop offset="1" stop-color="#e0e7ff"/>
+    </linearGradient>
+    <linearGradient id="tagDark" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#172554"/>
+      <stop offset="1" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#94a3b8" stroke-opacity=".12" stroke-width="1"/>
+    </pattern>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="12" stdDeviation="18" flood-color="#0f172a" flood-opacity=".09"/>
+    </filter>
+    <symbol id="i-shield" viewBox="0 0 24 24">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+      <path d="m9 12 2 2 4-4"/>
+    </symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="16" rx="3"/>
+      <path d="m7 9 3 3-3 3M13 15h4"/>
+    </symbol>
+    <symbol id="i-file" viewBox="0 0 24 24">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+      <path d="M14 2v6h6M8 13h8M8 17h6"/>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="7"/>
+      <path d="m20 20-4-4"/>
+    </symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24">
+      <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>
+    </symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24">
+      <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>
+    </symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24">
+      <path d="M8 3v5M16 3v5M6 8h12v3a6 6 0 0 1-12 0V8zM12 17v4"/>
+    </symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24">
+      <rect x="4" y="10" width="16" height="11" rx="2"/>
+      <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>
+    </symbol>
+  </defs>
+  <style>
+    :root {
+      --text: #0f172a;
+      --muted: #64748b;
+      --panel: #ffffff;
+      --panel-soft: #f8fafc;
+      --border: #dbe3ee;
+      --accent: #4f6fd8;
+      --accent-soft: #eef4ff;
+      --green: #15803d;
+      --green-soft: #ecfdf5;
+      --amber: #a16207;
+      --amber-soft: #fffbeb;
+      --red: #b91c1c;
+      --red-soft: #fef2f2;
+    }
+    .bg { fill: url(#bgLight); }
+    .title { fill: var(--text); font-size: 30px; font-weight: 720; letter-spacing: -.6px; }
+    .subtitle { fill: var(--muted); font-size: 15px; }
+    .eyebrow { fill: var(--accent); font-size: 12px; font-weight: 750; letter-spacing: 1.6px; }
+    .panel { fill: var(--panel); stroke: var(--border); stroke-width: 1.2; filter: url(#shadow); }
+    .panel-soft { fill: var(--panel-soft); stroke: var(--border); stroke-width: 1.2; }
+    .card-title { fill: var(--text); font-size: 20px; font-weight: 720; }
+    .body { fill: var(--text); font-size: 14px; font-weight: 550; }
+    .muted { fill: var(--muted); font-size: 13px; }
+    .number { fill: var(--accent); font-size: 12px; font-weight: 800; letter-spacing: 1.2px; }
+    .icon-box { fill: url(#iconLight); }
+    .icon { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .tag { fill: url(#tagLight); }
+    .tag-text { fill: var(--accent); font-size: 11.5px; font-weight: 700; }
+    .privacy { fill: var(--panel); stroke: var(--border); stroke-width: 1.2; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: url(#bgDark); }
+      .icon-box { fill: url(#iconDark); }
+      .tag { fill: url(#tagDark); }
+      :root {
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --panel: #111827;
+        --panel-soft: #0d1424;
+        --border: #29364f;
+        --accent: #93b4ff;
+        --accent-soft: #172554;
+        --green: #86efac;
+        --green-soft: #10291e;
+        --amber: #fcd34d;
+        --amber-soft: #2b2411;
+        --red: #fca5a5;
+        --red-soft: #2d1719;
+      }
+    }
+  </style>
+
+  <rect width="1180" height="720" class="bg"/>
+  <rect width="1180" height="720" fill="url(#grid)"/>
+  <circle cx="1080" cy="40" r="250" fill="url(#glow)"/>
+  <circle cx="80" cy="700" r="240" fill="url(#glowViolet)"/>
+
+  <rect x="48" y="34" width="66" height="66" rx="18" class="panel"/>
+  <use href="#i-shield" x="69" y="55" width="24" height="24" class="icon"/>
+  <text x="136" y="61" class="eyebrow">DSH 插件 · 能力地图</text>
+  <text x="136" y="91" class="title">danger-guard 覆盖哪些功能</text>
+  <text x="136" y="118" class="subtitle">六类功能面，共用一道下发前守卫。具体规则写法仍以 README 为准。</text>
+  <text x="1080" y="72" text-anchor="end" class="eyebrow">6 类功能面</text>
+
+  <rect x="48" y="150" width="332" height="220" rx="20" class="panel"/>
+  <rect x="70" y="172" width="44" height="44" rx="13" class="icon-box"/>
+  <use href="#i-terminal" x="81" y="183" width="22" height="22" class="icon"/>
+  <text x="128" y="200" class="card-title">命令安全</text>
+  <text x="72" y="242" class="body">git 钩子 · git / GitHub 破坏</text>
+  <text x="72" y="268" class="body">灾难删除 · 下载即执行</text>
+  <text x="72" y="294" class="body">长驻服务 · 基础设施 / 迁移 · 不明代码</text>
+  <rect x="72" y="324" width="174" height="26" rx="13" class="tag"/>
+  <text x="159" y="342" text-anchor="middle" class="tag-text">按预设询问或拒绝</text>
+
+  <rect x="424" y="150" width="332" height="220" rx="20" class="panel"/>
+  <rect x="446" y="172" width="44" height="44" rx="13" class="icon-box"/>
+  <use href="#i-file" x="457" y="183" width="22" height="22" class="icon"/>
+  <text x="504" y="200" class="card-title">文件安全</text>
+  <text x="448" y="242" class="body">密钥路径编辑 / 读取 / 删除</text>
+  <text x="448" y="268" class="body">无法判定的目标按拒绝处理</text>
+  <text x="448" y="294" class="body">apply_patch 逐目标 · 128 目标上限</text>
+  <rect x="448" y="324" width="132" height="26" rx="13" class="tag"/>
+  <text x="514" y="342" text-anchor="middle" class="tag-text">下发前检查</text>
+
+  <rect x="800" y="150" width="332" height="220" rx="20" class="panel"/>
+  <rect x="822" y="172" width="44" height="44" rx="13" class="icon-box"/>
+  <use href="#i-search" x="833" y="183" width="22" height="22" class="icon"/>
+  <text x="880" y="200" class="card-title">首次编辑证据</text>
+  <text x="824" y="242" class="body">成功读取 + 引用证据</text>
+  <text x="824" y="268" class="body">预检 + 按风险补层探查</text>
+  <text x="824" y="294" class="body">严格模式 · maxDenies 配额</text>
+  <rect x="824" y="324" width="164" height="26" rx="13" class="tag"/>
+  <text x="906" y="342" text-anchor="middle" class="tag-text">读取永不被豁免</text>
+
+  <rect x="48" y="392" width="332" height="220" rx="20" class="panel"/>
+  <rect x="70" y="414" width="44" height="44" rx="13" class="icon-box"/>
+  <use href="#i-sliders" x="81" y="425" width="22" height="22" class="icon"/>
+  <text x="128" y="442" class="card-title">权限与审批</text>
+  <text x="72" y="484" class="body">四种预设 · rmrf 沙箱让位</text>
+  <text x="72" y="510" class="body">无法询问时，ask 折为 deny</text>
+  <text x="72" y="536" class="body">ask 命中时做爆炸半径预演</text>
+  <rect x="72" y="566" width="156" height="26" rx="13" class="tag"/>
+  <text x="150" y="584" text-anchor="middle" class="tag-text">走宿主审批流</text>
+
+  <rect x="424" y="392" width="332" height="220" rx="20" class="panel"/>
+  <rect x="446" y="414" width="44" height="44" rx="13" class="icon-box"/>
+  <use href="#i-chart" x="457" y="425" width="22" height="22" class="icon"/>
+  <text x="504" y="442" class="card-title">可观测性</text>
+  <text x="448" y="484" class="body">判定、耗时与输入规模统计</text>
+  <text x="448" y="510" class="body">judge-cost 采样</text>
+  <text x="448" y="536" class="body">lesson-loop 上报 / pass + 去重</text>
+  <rect x="448" y="566" width="152" height="26" rx="13" class="tag"/>
+  <text x="524" y="584" text-anchor="middle" class="tag-text">进程内存</text>
+
+  <rect x="800" y="392" width="332" height="220" rx="20" class="panel"/>
+  <rect x="822" y="414" width="44" height="44" rx="13" class="icon-box"/>
+  <use href="#i-plug" x="833" y="425" width="22" height="22" class="icon"/>
+  <text x="880" y="442" class="card-title">集成入口</text>
+  <text x="824" y="484" class="body">bash / pwsh + terminal_send</text>
+  <text x="824" y="510" class="body">MCP 命令与编辑工具</text>
+  <text x="824" y="536" class="body">设置卡 + Remote 统计</text>
+  <rect x="824" y="566" width="172" height="26" rx="13" class="tag"/>
+  <text x="910" y="584" text-anchor="middle" class="tag-text">无插件 HTTP 路由</text>
+
+  <rect x="48" y="636" width="1084" height="60" rx="18" class="privacy"/>
+  <circle cx="80" cy="666" r="18" class="icon-box"/>
+  <use href="#i-lock" x="69" y="655" width="22" height="22" class="icon"/>
+  <text x="116" y="660" class="card-title">隐私边界</text>
+  <text x="116" y="682" class="muted">台账只留在进程内存；唯一子进程是固定只读命令，judge-cost 可关闭。</text>
+</svg>

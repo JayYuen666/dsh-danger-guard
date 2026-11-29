@@ -1,6 +1,6 @@
 // test/schema-coverage.ts —— 卡片字段覆盖门禁（多包共用，复制式分发，同 client-freshness.ts）。
 //
-// 背景：条目的 Config schema（0.1.7 起由 profile 条目 id 隐式注册为设置命名空间）声明 N 个
+// 背景：条目的 Config schema（由 profile 条目 id 隐式注册为设置命名空间）声明 N 个
 // 设置字段，client 卡片只渲染 M 个（M < N）→ 那 N-M 个字段用户无法从 UI 触及，只能改
 // profile 行 config 或读源码。此处踩坑：quality-gate 的 `memoryFeedback`（功能性开关——
 // host.ts 的 `if (cfg.memoryFeedback !== false)` 决定是否把门禁失败写入记忆库，且有专门测试）
@@ -43,9 +43,6 @@ const SCHEMA_SOURCES = ["host.ts", "settings-host.ts", "lib/settings-schema.ts"]
 
 /** 字段块起点标记。 */
 const SCHEMA_MARKER = "Schema.object(";
-
-/** 从 `open` 处的左括号做深度匹配，返回配对右括号的下标；不闭合则 -1。
- *  字符串与注释整段跳过：默认值里的 `)`（`.default("a)")`）不能提前统一处理。 */
 
 /** 引号字符集与括号字符集（Set 判定，避免一长串 `||` 把函数复杂度推爆）。 */
 const QUOTES = new Set(['"', "'", "`"]);
@@ -143,7 +140,7 @@ function matchingClose(source: string, open: number): number {
   return -1;
 }
 
-/** 扫描状态（`topLevelFieldNames` 的游标旁挂状态；抽步函数后仍是同一份，不改判定语义）。 */
+/** 扫描状态（`topLevelFieldNames` 的游标旁挂状态）。 */
 interface ScanState {
   /** 括号深度：非 0 即嵌套层内部，不做字段判定。 */
   depth: number;
@@ -155,7 +152,7 @@ interface ScanState {
 
 /** 引号外一个位置的推进：注释段整段跳过 → 引号 / 括号 / 嵌套层 / `,` / 空白 → 标识符
  *  （顶层字段名候选，命中即 push 进 `out`）。返回该位置的步长；状态改在 `state` 上。
- *  ⚠ 分支顺序 = 抽前的判定顺序，逐条同形，别按"更好读"重排。 */
+ *  ⚠ 分支顺序是判定语义的一部分，别按"更好读"重排。 */
 function advanceOutsideQuote(block: string, i: number, state: ScanState, out: string[]): number {
   const skip = commentSkip(block, i);
   if (skip > 0) {
@@ -274,14 +271,6 @@ export function hostSchemaFields(hostTs: string): SchemaParse {
   return markers === 0 ? { kind: "none" } : { kind: "fields", fields };
 }
 
-/** 把**注释**抹成空格，并把「看起来不像字段名」的字符串内容也抹掉。
- *
- *  两件事分开做，因为要识别的字段名字面量**自己就在字符串里**（`set("x")`）：
- *  注释里写过的 `set('legacy')` 一定不是调用（整条抹掉）；而字符串只在内容
- *  **不是一个裸标识符**时才抹 —— 提示文案里引用的 `set('ghost')` 是多词句子，
- *  抹掉；`set("realField")`、`field: 'fieldPropField'` 是单个标识符，保留。
- *  把它们算进来等于给这些字段一张免检证：门禁的假阴性方向被收窄，
- *  `allowUnbound` 的反向校验也不会再把它们判成「已绑定」而逼人删掉正当豁免。 */
 /** `/` 出现在表达式起始位置时按正则字面量读（`const re = /…/`）。
  *  只看前一非空白字符：这些位置后面不可能接除法。 */
 function startsRegex(out: string): boolean {
@@ -358,6 +347,15 @@ function stepInString(
   }
   return { step: 1, content: ch, closed: false };
 }
+
+/** 把**注释**抹成空格，并把「看起来不像字段名」的字符串内容也抹掉。
+ *
+ *  两件事分开做，因为要识别的字段名字面量**自己就在字符串里**（`set("x")`）：
+ *  注释里写过的 `set('legacy')` 一定不是调用（整条抹掉）；而字符串只在内容
+ *  **不是一个裸标识符**时才抹 —— 提示文案里引用的 `set('ghost')` 是多词句子，
+ *  抹掉；`set("realField")`、`field: 'fieldPropField'` 是单个标识符，保留。
+ *  把它们算进来等于给这些字段一张免检证：门禁的假阴性方向被收窄，
+ *  `allowUnbound` 的反向校验也不会再把它们判成「已绑定」而逼人删掉正当豁免。 */
 
 function stripCommentsAndStrings(src: string): string {
   let out = "";

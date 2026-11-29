@@ -1,7 +1,8 @@
 // lib/fact-gate 单元测试：首次编辑事实强制门（gateguard 三段状态机 DENY→FORCE→ALLOW）。
 // 移植自 ECC skills/gateguard（MIT，A/B 实测 +2.25 分）：LLM 自评无效，
 // 但强制调查（列 import 者/受影响公共函数/引用用户指令）本身改变输出。
-// 升级为强校验：拒绝持续到"对目标文件做过 read 且 grep 过它"为止。
+// 升级为强校验：拒绝持续到"对目标文件成功 read 过、且用生效名单内的检索工具做过一次
+// 项目级引用探查"为止。
 import { describe, it, beforeEach } from "vitest";
 import assert from "node:assert/strict";
 import { FactGate, NO_DELIVERY, renderDenyMessage, undeterminable } from "../lib/fact-gate.ts";

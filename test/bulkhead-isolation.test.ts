@@ -1,18 +1,18 @@
 // bulkhead 的隔离性证明 + 交付回归测试（**真实 cordis 运行时**，不是手写 mock）。
 //
-// 命题（本次改造的全部前提）：cordis 4.x / dsh 0.1.7 里，一个条目的 `Config` 校验失败
+// 命题（bulkhead 设计的全部前提）：cordis 4.x 里，一个条目的 `Config` 校验失败
 // 只杀**它自己**那条 fiber：
 //  - 校验发生在 apply 之前：`_reload()` 里 `this.config = this._resolveConfig(this._config)`
-//    （vendor/cordis/src/fiber.ts:641-664），`resolveConfig` 见 :48-60；
+//    （vendor/cordis/src/fiber.ts），`resolveConfig` 见同文件；
 //  - 抛出的 ValidationError 被该 fiber 自己的 try/catch 吞下：`this._error = reason` +
-//    `epoch = INACTIVE`，错误只在**有人 await 这条 fiber** 时才重新抛出（:705-715 `await()`）；
+//    `epoch = INACTIVE`，错误只在**有人 await 这条 fiber** 时才重新抛出（同文件 `await()`）；
 //  - 于是兄弟 fiber（同 root ctx 下的另一个条目）完全不受影响：它 provide 的服务、
 //    它挂的 guard 都还在。
 // 本文件用两个**兄弟** plugin fiber 复现 danger-guard 的 shipped 拓扑：
 //  danger-guard（拦截半，无 Config）+ danger-guard-settings（设置半，严格 Config）。
 //
 // 版本核对：本包 node_modules/@deepseek-ai/cordis/src/fiber.ts 与宿主发布树里的同名文件
-// （dsh-v0.1.7-alpha.2 的 vendor/cordis）逐字节相同，所以这里跑出来的就是发布行为。
+// （vendor/cordis）曾人工比对为逐字节相同，所以这里跑出来的就是发布行为。
 // ⚠ 那次比对是人工做过的：本机开发树路径不在仓库里、也无法在 CI 复跑，所以这句话只是背景，
 // 判据本体是下面的 FiberState 数值与 fiber.d.ts 的引用。
 import { describe, it } from "vitest";
@@ -26,7 +26,7 @@ import type { SettingsReader } from "../settings-host.ts";
 import { SETTINGS_READER } from "../lib/settings-schema.ts";
 
 /** FiberState 在 cordis 里是 `const enum`（运行时被擦除），只能按发布 d.ts 的数值比对：
- *  node_modules/@deepseek-ai/cordis/lib/types/fiber.d.ts:67-74。 */
+ *  node_modules/@deepseek-ai/cordis/lib/types/fiber.d.ts。 */
 const ST = {
   PENDING: 0,
   LOADING: 1,
@@ -107,7 +107,7 @@ function harness(rowConfig: Record<string, unknown>): {
 const rmrf = { name: "bash", arguments: { command: "rm -rf /" } };
 
 describe("bulkhead 隔离性：坏 Config 只能杀设置面，杀不掉闸门", () => {
-  it("对照实验：严格 Config 挂在拦截条目上时，越界值真的让闸门 FAILED（这就是被修掉的洞）", async () => {
+  it("对照实验：严格 Config 挂在拦截条目上时，越界值真的让闸门 FAILED（修复前的拓扑）", async () => {
     const ctx = new Context();
     ctx.provide("tools", {
       guard: (): (() => void) => (): void => {

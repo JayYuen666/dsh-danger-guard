@@ -12,8 +12,7 @@
 //
 // 带变量的文案用 `{name}` 占位符（与官方 client-locale 同字形），由本模块的 fillTemplate 填充；
 // 两语模板的占位符集合是否一致由测试比对（翻译漏掉插值是这类改造最容易静默发生的错）。
-import type { MessagesCatalog } from "@jayyuen66/dsh-plugin-shared/lib/locale";
-import { fillPlaceholders } from "@jayyuen66/dsh-plugin-shared/lib/placeholder";
+import { type MessagesCatalog, fillPlaceholders } from "@jayyuen66/dsh-plugin-shared/tool";
 // 形状唯一来源在零依赖的 ./fix.ts（**不能**从 ./danger-rules.ts 借：那会把它拖进客户端的
 // 类型程序，而它导的是 node:os/node:path —— 实测 TS2591 `Cannot find name 'node:os'`）。
 // 这里只为了类型编译期绑住「角色 → 模板」那张表。
@@ -28,7 +27,7 @@ export type MessageSlots = Readonly<Record<string, string>>;
 /**
  * `{key}` 占位符填充：按**原模板**一次扫描，替换进去的值不再被二次解释。
  *
- * 实现已收进 shared 的 `@jayyuen66/dsh-plugin-shared/lib/placeholder`。六个插件此前各写一遍
+ * 实现已收进 shared 的 `@jayyuen66/dsh-plugin-shared/tool`。六个插件此前各写一遍
  * 同一个函数，其中两处「缺值保留原文」、四处「缺值替空串」——统一到前者（写错占位符时原文
  * 照出、一眼可见，也不会让一句文案悄悄塌成残句），单趟替换的必要性（值里的 `${file}` 不能
  * 被后续占位符再吃一遍）也记在那个模块的头注释里。

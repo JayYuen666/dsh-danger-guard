@@ -28,7 +28,7 @@ import type { Config } from "../host.ts";
 import { SETTINGS_READER } from "../lib/settings-schema.ts";
 // 会话日志出自官方 SessionEvent夹具构造器（信封必填位与 `brand` 标记都在夹具里补一次）。
 import { call as fxCall, result as fxResult } from "./fixtures/events.ts";
-import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/lib/tool-events";
+import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/tool";
 
 // ── 轻量宿主替身（同 test/host-tier-settings.test.ts契约，只实现本用例用到的类型）──
 interface MockCtx {

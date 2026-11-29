@@ -1,3 +1,30 @@
+## 0.1.23
+
+shared 经 catalog 抬到 `^0.3.1`：运行期入口收敛为 `./tool` / `./client`，本仓的 shared 导入全部迁到新入口，host 构建经 `toolImportTransform` 把 `/tool` 拆成 `internal/tool/*`；client 仍按 `dsh.client.external` 外置 `/client`。宿主因此只物化一份 shared 模块实例。设置卡草稿层改用 shared 的 `useCardDraft`（touched / eff / setField / discard / 越界集 / pendingCount 一并收编），数字边界改用 `numberBoundsOf`；本地 `isInside` / `isAncestorDirOf` 的判据本体与工作目录形状守卫删除：前两者保留旧签名、委托 shared 的 `isPathInside` / `isAncestorDirOf`（`path` 仍取宿主实现），工作目录守卫改由 shared 的 `isWorkingDirectory` 提供。devDependencies 补 `@deepseek-ai/dsh-fs-patch`、`@deepseek-ai/dsh-output-retention` 与 `@rolldown/plugin-transform-imports`（peer 同步）。设置项不变；原生/MCP 读取面的密钥读取另见下方 `Added`。
+
+宿主基线抬到 `dsh 0.2.3-alpha.3`：`engines.dsh`、`@deepseek-ai/dsh-*` 的 peer 与 devDependencies 全部改到 `^0.2.3-alpha.3`，`@deepseek-ai/cordis` 到 `4.2.0-alpha.2`、`@deepseek-ai/schemastery` 到 `3.20.0-alpha.2`，`fast-check` 到 `4.11.0`。PTC 官方包同时改名 `@deepseek-ai/dsh-tool-executor-ptc` → `@deepseek-ai/dsh-tool-registry-ptc`（旧包在 registry 上停在 alpha.2，继续引用会在 alpha.3 宿主上解析不到）。这一版对 `core/tools` 的重构删掉了 `ToolExecutionInput.toolSet`、`setExecutor` 与 `when` / `ResolvedToolSet`，本包对它们零引用；`guard()` 改为登记到调用方作用域，本包的 bundle 行插在 profile 根，仍是全局守卫。
+
+发布面不再随包发 `types/` 声明：`exports` 的 `.` 与 `./settings` 回到纯运行期目标，`files`、`check` 与 `prepack` 去掉声明链，`build-types.mjs`、`tsconfig.types.json` 与声明相关用例一并退役。插件是终端产物，宿主按包名载入 `host.js` / `settings.js` / `client.js`，没有 TypeScript 消费方。
+
+### Added
+
+- **原生/MCP 读取面的 `secretRead` 闸**：`read`、`read_image`、`str_replace_editor` 的 `view`，以及 MCP 读工具（`read_file`、`read_text_file`、`get_file_contents`、`view_file`、`read_multiple_files`）的目标路径命中密钥表时，按 `secretRead` 四档表判：只读 / 工作区 / unknown 档问，完全权限档放行，问不了的档降级为拒。目标提取复用 `declaredTargets` 同一份键形解析（`targetPathsOf`）与写闸的 `extraSecretPatterns` / 宿主 realpath 解析形。
+
+### Changed
+
+- `secretJudgeOf` 对**纯读取**的读类调用跳过写类密钥闸（`guard` 不再对原生 `read` 读凭据返回硬拒）；带 `content` / `new_string` 等写载荷或写动作的 `read` 不算纯读取，继续走写闸硬拒。
+- `readOnlyAction` 的「没有动作字段」分支收进 `isReadOnlyToolCall`：编辑目标门仍要求**显式**只读动词才跳过写闸，读取面则把原生无动作字段的 `read` / `read_image` 认成读。
+- `confirm.ts` 抽出 `reasonWithNote` 并新增 `targetAskRequestOf`：目标型读取的审批请求与 shell 的 `askRequestOf` 共用同一份档位说明接法。
+- 工具链：`react` / `react-dom` 从 `^19.3.0` 抬到 `^19.3.1`，`pnpm-lock.yaml` 同步重解。`.github/workflows/publish.yml` 的 registry 版本检查改用仓内 `.github/scripts/registry-version.mjs`，不再用 `curl | node`，消除 Scorecard 的 `downloadThenRun` 形状。
+
+- **`sandboxAppliesTo` 认宿主 alpha.3 的“等值或更弱升权是 no-op”语义。** 显式 `sandbox_permissions` 只有在**等于当次 effective mode 且该档收窄**（`workspace-write` 重复自己）时才算仍在常驻沙箱下：宿主 `approveEscalation` 原样返回 effectiveMode、不审批，调用确实还跑在那道沙箱里。严格更宽仍按“审批后以新档执行”判不覆盖；**更弱**（宿主返回的是 effectiveMode 而不是请求档）与完全权限下的等值同样判不覆盖。收益是工作区档里重复一次当前档位的 `rmrf` 不再被误拒，`nestedShellUnconfirmed` 也不再被误问（`lib/effective-disposition.ts` 里那个同一枚布尔值的第二处用法）；更宽的升级路径与 MCP 的无沙箱面一字不变。方向只会是“少一次过拦”，不会变成漏放——天真的“更弱就是仍收窄”在这里就是开洞。
+
+### Tests
+
+- `test/read-gate.test.ts` 钉住读目标提取、纯读取判据、四档表（ask / allow / deny）、扩展词表与审批请求；`test/tool-names.test.ts` 钉住 `isReadLikeToolName` 与 `isReadToolName` 对 `read_image` 的区分；`test/host.test.ts` 钉住 guard 不再硬拒、pre-execute 的 ask/deny/allow、重复读取的去重上报与写载荷仍硬拒。
+- 构建用例改按 `internal/tool/*` 的具名外部导入核对产物；草稿层的 dirty / 越界 / 丢弃断言随 `useCardDraft` 改写。
+- 等值重复的接线在 `test/shell-face.test.ts` 与 `test/host.test.ts` 各钉一组：等值收窄 ⇒ 让路 / 不进审批，更宽、更弱、完全权限等值与 `unknown` ⇒ 仍硬拒（`nestedShellUnconfirmed` 仍问）。
+
 ## 0.1.22
 
 按 dsh 真实宿主与当前 CLI 补规则面：GitHub 远端破坏、版本化 Python 解释器、解释器代码串的独立档位、Compose 删卷与 terraform destroy 别名；MCP 文件别名同步扩面；`find`/`xargs` 的删除档位与危险聚合按真实命令补全。

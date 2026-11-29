@@ -2,18 +2,18 @@
 //
 // 这一半只干两件事：持有那份**严格**的用户可编辑 schema，并把解析后的值交给拦截半。
 // 为什么必须与拦截半分家（bulkhead / 隔舱）：
-//  - 0.1.7 的 cordis 在 `apply` **之前**校验条目自己的 Config
-//    （vendor/cordis/src/fiber.ts:50 `resolveConfig`、:641-664 `_reload`）；越界值
+//  - 当前 cordis 在 `apply` **之前**校验条目自己的 Config
+//    （vendor/cordis 的 fiber 装配路径：`resolveConfig` 与 `_reload`）；越界值
 //    （`maxDenies: 0`）直接让该条目 FAILED，apply 根本不跑。
 //  - 那份 Config 挂在拦截半上 = 一行手改坏的 profile 就能让危险命令闸门整体下线；
-//    0.1.6 不是这样（注册抛错被捕获、退回内置底座，闸门继续拦）。
+//    早期版本不是这样（注册抛错被捕获、退回内置底座，闸门继续拦）。
 //  - 两条目互不相干：本条目 FAILED 时不 `provide` 值，拦截半 `ctx.get` 读到
 //    undefined → 回落 BUILTIN_BASE → 闸门照常拦（host.ts 的 settingsConfig 钉住这条路径）。
 //  拦截逻辑一行不在此处：见 host.ts。
 //
 // 本条目的 `config:` 层（用户层 / 组合包层）就是设置的存放处；写回由设置卡经
 // `settings.update('danger-guard-settings', …)` 走 configEditor——同一次写回还会用本
-// schema 再校验一遍（packages/boot/config-editor/src/index.ts:92 `resolveConfig`），
+// schema 再校验一遍（packages/boot/config-editor 的 `resolveConfig`），
 // 越界当场抛错，所以严格档仍在**写入边界**生效，不是"配了没生效"。
 
 import type { Context, Fiber } from "@deepseek-ai/cordis";
@@ -27,11 +27,11 @@ import {
 } from "./lib/settings-schema.ts";
 import type { Config, ConfigRefs } from "./lib/settings-schema.ts";
 import { reportRejectedSecretPatterns } from "./lib/secret-pattern-report.ts";
-import { isRecord } from "@jayyuen66/dsh-plugin-shared/lib/record";
+import { isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
 
 /** 页面策略：本包自带卡片页，关掉宿主的自动生成分页。签名整体取官方成员——
  *  自己抄成 `owner?: unknown` 比官方（`configure(presentation, owner?: Fiber)`，
- *  dsh-settings index.d.ts:80-82）松，传错 owner 编译期抓不到。 */
+ *  dsh-settings 的 `configure` 声明）松，传错 owner 编译期抓不到。 */
 type SettingsService = Pick<SettingsForms, "configure">;
 
 /** 值取值接口（拦截半经 `ctx.get(SETTINGS_READER)` 取用）。 */
@@ -44,16 +44,16 @@ export interface SettingsReader {
 interface SettingsHostCtx {
   settings: SettingsService;
   /** 官方效应面（`interface Context extends Pick<Fiber, 'effect'>`，installed
-   *  `@deepseek-ai/cordis/lib/types/fiber.d.ts:8`；返回域 `SyncEffect`/`Effect`
+   *  `@deepseek-ai/cordis` 的 `fiber` 声明；返回域 `SyncEffect`/`Effect`
    *  **不受理 `undefined`**，见 host.ts 的 NOOP_DISPOSER 注释）。此前这里是自己抄镜像
    *  `(factory: () => (() => void) | undefined, label?) => void`——比官方宽出 undefined
-   *  一档，是 0.1.6→0.1.7 迁移的遗漏：host.ts 同期已改绑官方并记下同一处分歧，这里补齐。
+   *  一档，是旧宿主迁移的遗漏：host.ts 同期已改绑官方并记下同一处分歧，这里补齐。
    *  下面两支工厂都返回官方 `() => void` 形状的 disposer，运行时行为逐字不变。 */
   effect: Context["effect"];
   /** configure 的 owner 必须是**本条目**的 fiber；provide 挂在这里、由拦截半跨条目读。
-   *  取官方 `Fiber` 而非 `unknown`：自己抄成 unknown 时 :81 传什么都编译得过。 */
+   *  取官方 `Fiber` 而非 `unknown`：自己抄成 unknown 时传什么都编译得过。 */
   fiber: Fiber;
-  /** 官方 provide（installed `@deepseek-ai/cordis/lib/types/reflect.d.ts:41/:43`）：
+  /** 官方 provide（installed `@deepseek-ai/cordis` 的 `reflect` 声明）：
    *  服务名在 Context 的命名空间之外时落 `(name: string, value?: any): () => void` 兜底的那一条重载，
    *  返回恰是撤册 disposer——与自己抄的那一份 `(name, value) => () => void` 逐字同形，按官方成员收。 */
   provide: Context["provide"];

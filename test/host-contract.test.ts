@@ -28,7 +28,7 @@ import { BLAST_COMMANDS } from "../lib/blast-radius.ts";
 // 的类型品牌都在夹具里补一次）；fx 前缀避开与本文件里 `const result = …` 之类局部量的遮蔽。
 import { call as fxCall, result as fxResult } from "./fixtures/events.ts";
 // 事件类型与生产代码（host.ts）同源：官方判别联合由 shared 具名 re-export。
-import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/lib/tool-events";
+import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/tool";
 import type { Events } from "@deepseek-ai/cordis";
 
 /** `tools/pre-execute` 的返回域（与 host.ts 里那枚读法同一条：`Awaited<ReturnType<next>>`）。 */
@@ -116,11 +116,11 @@ interface ReportPayload {
 interface MockCtx {
   tools: {
     guard: (fn: GuardCall["fn"]) => () => void;
-    /** 官方的按名查询（installed dsh-tools index.d.ts:164）。本包只用它探测
+    /** 官方的按名查询（installed dsh-tools index.d.ts）。本包只用它探测
      *  「这条工具名在不在」，缺席/抛错都按"在"处理——见下面的在位探测一组。 */
     get?: (name: string) => unknown;
   };
-  /** 0.1.7 settings 面：拦截半只调 describe()（locale 偏好）；configure 归设置条目。 */
+  /** 当前宿主 settings 面：拦截半只调 describe()（locale 偏好）；configure 归设置条目。 */
   settings: {
     describe: () => { ns: string; value: unknown; revision: number }[];
   };
@@ -686,10 +686,10 @@ describe("enabled=false 时守卫完全静默（含总线与分片零副作用�
 });
 
 describe("设置面故障时闸门必须 fail closed（bulkhead 隔舱后）", () => {
-  // 0.1.6 的形态：settings.register 在注册期求值合并段，手改坏的持久段（maxDenies: 0）
+  // 早期形态：settings.register 在注册期求值合并段，手改坏的持久段（maxDenies: 0）
   // 让它抛错；apply 捕获后以 BUILTIN_BASE 再注册一次，闸门继续拦。
-  // 0.1.7 迁移第一版把这段删了，改成"严格 Config 挂在本条目上、由 cordis 校验"——结果
-  // 越界值让**条目 fiber** 在 apply 之前就 FAILED（vendor/cordis/src/fiber.ts:50、:641-664），
+  // 后来迁移第一版把这段删了，改成"严格 Config 挂在本条目上、由 cordis 校验"——结果
+  // 越界值让**条目 fiber** 在 apply 之前就 FAILED（vendor/cordis/src/fiber.ts），
   // 闸门整体下线：一行设置笔误 = 危险命令不再被拦。
   // 现在的形态（bulkhead）：严格 schema 搬去独立条目 danger-guard-settings，本条目读它
   // 挂出的取值接口。取值接口不在（设置条目 FAILED / 被禁用 / 没装）时，本测试钉住同一组结论：
@@ -891,18 +891,23 @@ describe("判定耗时与解析形随上报一起发（长度上限要按真实�
     assert.equal(rep.evidence["judgeLength"], "rm -rf /".length, "签名就是这条命令，长度要能对上");
   });
 
-  it("密钥检查载荷带 judgeMs；解析不出真实路径时不带 resolvedPaths", () => {
+  it("原生 read 的密钥目标走 secretRead：guard 不硬拒，pre-execute ask 并上报", async () => {
     const { ctx, reports } = reportSpy();
     applyPlugin(ctx);
-    const reason = ctx.guardInstalled!.fn({
+    const target = path.join(FIXTURE_ROOT, ".ssh", "id_rsa");
+    const exec = {
       name: "read",
-      arguments: { file_path: path.join(FIXTURE_ROOT, ".ssh", "id_rsa") },
+      arguments: { file_path: target },
       agent: { session: { id: "s-1", header: { cwd: FIXTURE_ROOT } } },
-    });
-    assert.equal(typeof reason, "string", "按键形那条规则，只读工具翻凭据也拦");
+    };
+    assert.equal(ctx.guardInstalled!.fn(exec), undefined, "读闸不再由写类密钥闸硬拒");
+    const decision = askArmOf(await runPreExecute(ctx, exec));
+    assert.match(decision.reason ?? "", /密钥|凭据/u);
     const rep = reports[0] as ReportPayload;
     assert.equal(rep.category, "secret-path");
-    assert.equal(typeof rep.evidence["judgeMs"], "number");
+    assert.equal(rep.signature, target);
+    assert.equal(rep.evidence["needsUserConfirmation"], true);
+    assert.equal(rep.evidence["judgeMs"], undefined, "读取面不跑写类密钥判定的成本样本");
     assert.equal(rep.evidence["resolvedPaths"], undefined, "祖先全不存在 ⇒ 一形都没到手");
   });
 
@@ -989,7 +994,7 @@ describe("判定耗时与解析形随上报一起发（长度上限要按真实�
     }
   });
 
-  it("judge-cost 的 pass 只在采集开时发，载荷里没有命令原文也没有路径", () => {
+  it("judge-cost 的 pass 只在采集开时发，载荷里没有命令原文", () => {
     const passes: unknown[] = [];
     const ctx = createMockCtx({
       report: () => ({}),
@@ -1079,7 +1084,7 @@ describe("判定耗时与解析形随上报一起发（长度上限要按真实�
  *  - `live` ：`cd` 之后的当前目录，其中一条 `ssh` 软链把凭据树（`real/.ssh`）接出来。
  *  相对目标 `ssh/authorized_keys` 在两枚基准下落到不同绝对路径，于是**同一枚调用**就能分辨
  * 判据吃的是哪一枚目录：只读 header.cwd 的旧规则在 live 下判不到凭据树，是真实漏拦
- *  （宿主 bash 已改读服务，tool-bash src/index.ts:487）。 */
+ *  （宿主 bash 已改读服务，tool-bash src/index.ts）。 */
 async function makeCwdPair(): Promise<{ root: string; stale: string; live: string }> {
   const root = await mkdtemp(path.join(os.tmpdir(), "dgc-workdir-"));
   const stale = path.join(root, "stale");

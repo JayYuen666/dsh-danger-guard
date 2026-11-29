@@ -7,20 +7,19 @@
 // 预算怎么定的：以最近一次实测值为基线，按当轮增量的性质加余量一档——只加判据与文案时留百分之几，
 // 预期的大改才留两位数；翻倍一定会顶穿。真需要突破时改这些常量并写明理由。
 //
-// 三枚运行期产物开 `minify: true`（裁决见下），types/ 的声明**不**压缩：那是发布名单给编辑器
-// 读的 API 文档，JSDoc 就是它的正文。
+// 三枚运行期产物开 `minify: true`（裁决见下）。
 //
 // ⚠ 更正一条曾写在**这里**的错误结论（它的影响是让本包白白多背了几百 KB）：此前记的是
-// "压缩后 `from "@jayyuen66/dsh-plugin-shared/lib/record"` 与 `from "@deepseek-ai/schemastery"`
+// "压缩后 `from "@jayyuen66/dsh-plugin-shared/tool"` 与 `from "@deepseek-ai/schemastery"`
 // 两个说明符双双消失，于是两道外部化门禁会变成总是通过"。**实测否证**：那时看到的是
 // `from"x"`（minify 去掉了空格）与 `from "x"` 的差异 ——说明符一直在，依赖照样外部化。
 // 真正会被 minify 打瞎的是**带标识符的文本判据**（内联体的函数名会被 mangle，实测故意不外部化
 // dsh-brand 时产物里 `brandNumber` 一次都查不到），所以那两道门禁已改成**结构性判据**：
-// 看 chunk 的 `moduleIds` 里有没有依赖表的包（test/build-host.test.ts）。产物可读性不再是
+// 看构建报告交回的 `inlinedModules` 清单里有没有依赖表的包（test/build-host.test.ts）。产物可读性不再是
 // 一条门禁（谁也不会去读装载器吃的文件），体积与"依赖没被内联"各由一道真门禁盯着。
 import { describe, it } from "vitest";
 import { strict as assert } from "node:assert";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 const pkgDir = path.resolve(import.meta.dirname, "..");
@@ -41,20 +40,26 @@ const pkgDir = path.resolve(import.meta.dirname, "..");
  *  补 MCP 文件工具会话台账、`find -exec`/xargs 命令自带目标结算、shell 体密钥下钻后，
  *  实测 141,279 B；取 143,000 B（约 1% 余量）。本轮增量是三条独立判定链，
  *  不是大查表；`find-xargs` 已是拆分后的模块，继续拆会改变装配面，暂不按拆模块处理。
+ *  把 shared 的 `/tool` 在宿主构建期内联后实测 144,694 B；取 146,000 B（约 0.9% 余量）。
+ *  这一轮不是新增判据，而是运行期不再经 shared 的 barrel 加载工具面；继续涨应先拆规则模块。
+ *  把 `/tool` 改为构建期拆成 `internal/tool/<module>` 的 external 子路径后实测 141,244 B；
+ *  取 142,000 B（约 0.5% 余量）。这一轮把整条 shared 模块图从宿主产物里移出，
+ *  单插件的裸导入桩仍按真实用到的模块计费，因此不再沿用内联态的 146,000 B 预算。
+ *  原生/MCP 读取面接入 `secretRead` 四档表后实测 142,912 B；取 145,000 B（约 1.5% 余量）。
+ *  这一轮新增的是一条读取闸接线（目标提取复用既有键形解析）与两语提示，不是大查表；
+ *  继续涨应先拆读取闸/规则模块，而不是继续抬这条线。
  */
-const HOST_BUDGET_BYTES = 143_000;
+const HOST_BUDGET_BYTES = 145_000;
 /** 设置半产物体积预算：实测 5,022 B → 取 5,100 B（约 1.5% 余量）。与拦截半分属两个 bulkhead
- *  条目、各自记录下来；余量规则与顶穿时的处置见上面拦截半那条说明。 */
+ *  条目、各自记录下来；余量规则与顶穿时的处置见上面拦截半那条说明。
+ *  构建器补上 native `treeshake.moduleSideEffects` 后，tree shaking 只剩副作用的
+ *  `internal/tool/placeholder` 导入被删掉，实测 5,003 B；预算仍留 5,100 B。 */
 const SETTINGS_BUDGET_BYTES = 5100;
 /** 客户端半产物体积预算：shared 客户端行改为 external 后实测 21,488 B，取 22,200 B
  *  （浏览器侧加载，按平台计账）。shared card-ui 的字节不再计入本产物，改由宿主一次装载；
  *  本次增量来自判定统计空态的两语下一步说明（空态必须回答为什么空、接下来做什么）；
  *  余量规则见拦截半那条。 */
 const CLIENT_BUDGET_BYTES = 22_200;
-/** 声明**入口层**体积预算（只量 types/ 顶层的 host.d.ts / settings-host.d.ts）。
- *  types/lib 下的依赖声明同样随包发布、同样是 tarball 体积主体，本预算刻意不覆盖它们；
- *  这里守的是入口桩不被塞进大表。要按 tarball 规则量全量声明，请另立一条递归预算。 */
-const DECLARATION_ENTRY_BUDGET_BYTES = 120_000;
 
 /** 产物文件名与预算的对照。
  *  ⚠ 新增一个运行期入口（再拆一枚 bulkhead 产物）时，这里要同时加一行：闸门只量它列出的
@@ -64,25 +69,6 @@ const BUDGETS: readonly (readonly [string, number])[] = [
   ["settings.js", SETTINGS_BUDGET_BYTES],
   ["client.js", CLIENT_BUDGET_BYTES],
 ];
-
-/**
- * 某目录下 `.d.ts` 的字节合计（**不递归**）。
- *
- * 不递归是刻意的：types/ 一层就是两个声明入口（host.d.ts / settings-host.d.ts），lib/ 下是
- * 它们各自的依赖，量级不同。只对一层求和，就不必去减一个可能为空的子目录——那种写法在
- * 子目录为空时得到 0、断言永远成立，而一条永远绿的闸门比没有闸门更坏：它让人以为有护栏。
- *
- * @param dir - 目录绝对路径
- * @returns 字节合计
- */
-function entryDeclarationBytes(dir: string): number {
-  const entries = readdirSync(dir).filter((name) => name.endsWith(".d.ts"));
-  if (entries.length === 0) {
-    // 一个都没匹配到时求和恒为 0、预算恒成立——与子目录为空同一类假护栏。
-    throw new Error(`types/ 下没有任何 .d.ts：build:types 没跑，或产物命名约定变了`);
-  }
-  return entries.reduce((sum, name) => sum + readFileSync(path.join(dir, name)).byteLength, 0);
-}
 
 describe("产物体积", () => {
   // 用 it.each 而不是手写循环：三条预算断言形状完全相同，手写循环会多一层缩进，且新增一条
@@ -101,16 +87,6 @@ describe("产物体积", () => {
       `${file} 实测 ${bytes.toLocaleString("en-US")} B，超出预算 ` +
         `${budget.toLocaleString("en-US")} B：多半是某个切面塞进了大查表或字面量。` +
         `确属正常演进就改 test/dist-size.test.ts 里对应的预算常量，并写明理由。`,
-    );
-  });
-
-  it("types/ 入口声明不超出预算", () => {
-    const bytes = entryDeclarationBytes(path.join(pkgDir, "types"));
-    assert.ok(
-      bytes <= DECLARATION_ENTRY_BUDGET_BYTES,
-      `types/ 入口声明实测 ${bytes.toLocaleString("en-US")} B，超出预算 ` +
-        `${DECLARATION_ENTRY_BUDGET_BYTES.toLocaleString("en-US")} B。` +
-        `确认是正常演进就改这条预算常量，并写明理由。`,
     );
   });
 });

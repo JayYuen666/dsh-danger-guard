@@ -65,9 +65,15 @@ export function isApplyPatchToolName(name: string | undefined): boolean {
   return name === "apply_patch" || mcpSuffixOf(name ?? "") === "apply_patch";
 }
 
-/** 读类工具：内置 `read` + `str_replace_editor` 的 view（由调用点带上 command）+ MCP 读工具。 */
-export function isReadToolName(name: string | undefined, command?: unknown): boolean {
-  if (name === "read") {
+/**
+ * 读类工具（密钥读取闸的覆盖面）：内置 `read` / `read_image`、`str_replace_editor` 的
+ * view（由调用点带上 command）与 MCP 读工具。
+ *
+ * 与 {@link isReadToolName} 刻意分开：`read_image` 只读图片字节，不能算作事实门的
+ * **文本读取证据**；漏掉它又会给「读图片里的凭据」留一条绕过密钥读取闸的路。
+ */
+export function isReadLikeToolName(name: string | undefined, command?: unknown): boolean {
+  if (name === "read" || name === "read_image") {
     return true;
   }
   if (name === "str_replace_editor" && command === "view") {
@@ -75,4 +81,10 @@ export function isReadToolName(name: string | undefined, command?: unknown): boo
   }
   const suffix = mcpSuffixOf(name ?? "");
   return suffix !== undefined && MCP_READ_SUFFIXES.has(suffix);
+}
+
+/** 读类工具：内置 `read` + `str_replace_editor` 的 view（由调用点带上 command）+ MCP 读工具。
+ *  不含 `read_image`：它没有可进事实门比对的文本正文。 */
+export function isReadToolName(name: string | undefined, command?: unknown): boolean {
+  return isReadLikeToolName(name, command) && name !== "read_image";
 }

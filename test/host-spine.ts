@@ -9,7 +9,8 @@
 //  isError 结果、`additionalContexts` 到底能不能被 loop 收下、真实会话事件
 //  （`tool/call.arguments` 是 JSON **字符串**）能不能被本包台账读成凭证——这些在桩里全都
 //  "测得出绿"，因为断言的对象就是桩自己的形状。
-// 这里跑的是发布在 npm 上的同一份 0.2.1-alpha.2：ToolRuntime / AgentLoop / SessionStore /
+// 这里跑的是发布在 npm 上的官方件（版本即 devDependencies 钉的那条宿主开发基线）：
+// ToolRuntime / AgentLoop / SessionStore /
 // LlmRuntime 全是真件，只有**模型**是脚本（`ScriptedModel`，按官方 `LlmAdapter` 面实现）。
 //
 // 唯一保留的桩是 `settings`：真正的 `SettingsForms` 注入 `configEditor` + `profileContext`
@@ -52,7 +53,7 @@ import type { SettingsForms, SettingsNamespace } from "@deepseek-ai/dsh-settings
 // 入口，不拖 cordis/service 链）：本包不依赖它、也不 import 它的运行期实现。
 import type { ApprovalOutcome, ApprovalRequestEvent } from "@deepseek-ai/dsh-user-approval/types";
 import { brandString } from "@deepseek-ai/dsh-brand";
-import { LOCALE_SETTINGS_NAMESPACE } from "@jayyuen66/dsh-plugin-shared/lib/locale";
+import { LOCALE_SETTINGS_NAMESPACE } from "@jayyuen66/dsh-plugin-shared/tool";
 
 import guardPlugin from "../host.ts";
 import settingsPlugin from "../settings-host.ts";
@@ -203,7 +204,7 @@ function registerFileTools(ctx: Context): void {
     contentTool({
       name: TOOL_READ,
       description: "read a file",
-      // 真件参数：file_path 必填，offset/limit 可只读一段（src/read.ts:78-84）
+      // 真件参数：file_path 必填，offset/limit 可只读一段（src/read.ts）
       parameters: {
         file_path: { type: "string", required: true },
         offset: { type: "number" },
@@ -222,7 +223,7 @@ function registerFileTools(ctx: Context): void {
     contentTool({
       name: TOOL_EDIT,
       description: "replace within a file",
-      // 真件参数：只有一对 old/new（src/edit.ts:86-97），宿主没有 edits 数组那种形态
+      // 真件参数：只有一对 old/new（src/edit.ts），宿主没有 edits 数组那种形态
       parameters: {
         file_path: { type: "string", required: true },
         old_string: { type: "string", required: true },
@@ -255,7 +256,7 @@ function registerFileTools(ctx: Context): void {
     }),
   );
   // 真 bash 的必填项里还有 description，超时叫 timeoutMs、目录叫 workdir（不是 cwd）：
-  // packages/shell/tool-bash/src/index.ts:368 起。本包只从里面取 `command`。
+  // packages/shell/tool-bash/src/index.ts。本包只从里面取 `command`。
   ctx.tools.register(
     contentTool({
       name: TOOL_BASH,
@@ -298,7 +299,7 @@ function registerSearchTools(ctx: Context): void {
       }),
     );
   }
-  // opt-in 的第二条编辑器（tool-str-replace-editor/src/index.ts:429-467）：键名换成 path。
+  // opt-in 的第二条编辑器（tool-str-replace-editor/src/index.ts）：键名换成 path。
   // 单独开一台，才能证明本包对"另一种键形"确实接得住。
   ctx.tools.register(
     contentTool({

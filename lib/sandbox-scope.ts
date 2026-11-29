@@ -14,6 +14,7 @@
 // 本仓明令禁止）—— 这里按它的**语义**复现，并复用它的失败规则。
 
 import path from "node:path";
+import { isPathInside } from "@jayyuen66/dsh-plugin-shared/tool";
 import { asOsPath } from "./path-format.ts";
 import type { OsPath, PathApi } from "./path-format.ts";
 import type { BashDenialKey } from "./danger-rules.ts";
@@ -59,36 +60,6 @@ export interface SandboxScope {
   /** 可写根（**规范形**，已去重）。标成 `OsPath`：它们与目标必须是同一个路径世界。 */
   readonly roots: readonly OsPath[];
 }
-
-/**
- * `path` 是否就是 `root` 或落在它之下（照官方 `workspace-changes/src/paths.ts` 的 `isInside`）。
- *
- * 为什么不拼前缀再 `startsWith`：那要自己判"末尾有没有分隔符"，而分隔符在 Windows 上是
- * `\\`、混形还合法——每漏一种写法就多一条永远不成立的判据。`path.relative` 由平台实现同时解决
- * 分隔符与 `..` 归一，这也是官方那边的做法。
- *
- * @param root      绝对目录。
- * @param candidate 待判的绝对路径。
- * @returns 自身与所有后代为 true。
- */
-
-function isInside(pathApi: PathApi, root: string, candidate: string): boolean {
-  // 包含性判据**吃注入的路径实现**，不读宿主平台：这条判据的失效方向是不安全的
-  //（永远不成立 ⇒ "沙箱盖不住"永远不成立 ⇒ 把本该硬拒的灾难删除让给沙箱），所以它必须在两种
-  // 路径规则下都成立。注入之后可以在 macOS 上用 `path.win32` 直接验。
-  const rel = pathApi.relative(root, candidate);
-  // ⚠ 判"是否上跳出根"必须比**路径组件边界**，不能只看 `rel.startsWith("..")`：
-  // `relative()` 对根内名为 `..cache` 的目录返回 `..cache`，那个前缀判断会把它误判成
-  // "跑到根外面" —— 方向是**放行**（"沙箱盖不住"为真 ⇒ 灾难删除让路给同样管不了它的沙箱）。
-  return (
-    rel === "" || (rel !== ".." && !rel.startsWith(`..${pathApi.sep}`) && !pathApi.isAbsolute(rel))
-  );
-}
-
-/** `candidate` 是否为 `target` 的**祖先目录**（目标自身不算）。根目录与带尾斜杠的候选
- *  都由 `isInside` 的 `path.relative` 判据覆盖，不需要按前缀另开一条分支。 */
-const isAncestorDirOf = (pathApi: PathApi, candidate: string, target: string): boolean =>
-  candidate !== target && isInside(pathApi, candidate, target);
 
 /**
  * 读宿主的沙箱管辖范围。**任何一处读不到就交回 `undefined`**，调用方据此不让路。
@@ -282,6 +253,14 @@ export function sandboxScopeOf(
  * 拦下"而让路，而 `workspace-write` 恰恰允许写工作区 —— 那条删除会真实执行完。
  * 目标自身可写，就不可能是"被完整覆盖"。
  *
+ * ⚠ 等值也必须排除，且**由 `relative` 的空串判**，不能用 `root !== target`：`/w` 与 `/w/`、
+ * Windows 上仅大小写不同的两个串是同一个路径。`isPathInside` 自身含等值，于是"两个方向
+ * 都不包含"恰好等价于"互不重叠"——同一性不再由字符串相等表达。
+ *
+ * 反向读法也要留神：`true`（互不重叠）只是本判据的前提，**不是**"沙箱真的盖住了"的证明；
+ * 真正的拦截在执行侧（宿主沙箱按自己的策略重解析路径），本函数只回答"这里没有可写的东西
+ * 让沙箱放行"。
+ *
  * `read-only` 是特例：**一切写都被禁**，所以任何目标都被完全覆盖（不存在"部分成功"）。
  *
  * @param scope    `sandboxScopeOf` 的产出。
@@ -300,10 +279,7 @@ export function sandboxDropsOf(
     (target) =>
       target !== undefined &&
       scope.roots.every(
-        (root) =>
-          root !== target &&
-          !isAncestorDirOf(pathApi, target, root) &&
-          !isAncestorDirOf(pathApi, root, target),
+        (root) => !isPathInside(target, root, pathApi) && !isPathInside(root, target, pathApi),
       ),
   );
 }

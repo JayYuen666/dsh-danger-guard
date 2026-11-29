@@ -1,12 +1,12 @@
 // danger-guard host 半：危险命令物理拦截 + 首次编辑事实强制门。
 //
-// 两个防线都挂 ctx.tools.guard（同步谓词，返回字符串即拒绝）：
+// 三道防线都从 ctx.tools.guard（同步谓词，返回字符串即拒绝）起步：
 //   1. bashDanger  — ECC block-no-verify / dev-server-block / curl|sh / rm -rf 移植
 //   2. editDanger  — 密钥/凭据路径拦截：目标按**键形**认（file_path/path/notebook_path…），
 //     不按工具名认（工具名随 provider 与版本漂移，猜名字等于静默失效）；只读动词跳过。
 //     宿主**不**替我们解析路径：guard 拿到的是模型字面量（深冻结的 arguments，官方明确排除
 //     输入改写，installed dsh-tools `PreToolDecision` 注释），解析发生在工具体内
-//     （`packages/fs/tool-fs/src/read-target.ts:25`），晚于整条策略链；全仓 grep `resolvedPaths`
+//     （`packages/fs/tool-fs` 的 `read-target`），晚于整条策略链；全仓 grep `resolvedPaths`
 //     零命中。所以真实路径由本包自己取，`resolvedFormsOf` 交出的是**并集**：
 //       · 本机 `realpathSync`（`realpathOf`，同步——guard 是同步谓词，这是它当场唯一付得起的）；
 //       · 官方后端那一形（`processPath`）：`fs/observed` 顺手记后端自己报的那一枚，
@@ -17,13 +17,14 @@
 // 宿主拒绝路径已核实：guardReason → tool result "Error: <理由>" isError:true，
 // 模型收到可行动的指令而非静默失败。
 //
-// 运行方式：dsh cordis Loader 直接 import 本 .ts（Node ≥22.18 类型剥离）。
+// 运行方式：dsh cordis Loader 直接 import 本 .ts（靠 Node 的类型剥离）。
 // schemastery 的值导入只发生在 lib/settings-schema.ts，也就是定义设置条目的那个文件。
-// @deepseek-ai/* 里本文件**只有一处**值导入：`@deepseek-ai/dsh-brand` 的 `brandNumber`。
-// 原因是官方的 `SessionLogOffset`（dsh-session/lib/types/types.d.ts:21）是**编译期类型品牌**
-// （`number & { [BRAND]: "SessionLogOffset" }`），type-only 面没有任何构造口，而 lint 的
-// `typescript/no-unsafe-type-assertion` 禁止用 `as` 硬造——唯一合法的送法就是官方自己的
-// `brandNumber`（dsh-brand/lib/types/index.d.ts:34）。它是 dsh-brand 的恒等函数，且该包
+// @deepseek-ai/* 里本文件有**两处**值导入：`@deepseek-ai/dsh-brand` 的 `brandNumber`
+// 与 `@deepseek-ai/dsh-llm` 的 `createUserMessage`。
+// brandNumber 的理由：官方的 `SessionLogOffset`（dsh-session 的编译期类型品牌，
+// `number & { [BRAND]: "SessionLogOffset" }`），type-only 面没有任何构造口，而 lint 的
+// `typescript/no-unsafe-type-assertion` 禁止用 `as` 硬造——唯一合法的送法就是 dsh-brand 的
+// `brandNumber`。它是 dsh-brand 的恒等函数，且该包
 // 自述「不拥有任何具体域值，也不保留任何运行时身份或可变状态，独立安装的副本产出可互换的
 // 值」），所以把 dsh-brand 落在 **peerDependencies**（并同步进 devDependencies 供本仓编译）、产物里按包名引用：
 // 官方自述它不保留运行时身份，而只写 devDependencies（不进 peer）会被 rolldown 把函数体内联
@@ -68,6 +69,8 @@ import { writeGateDecisionOf } from "./lib/write-gate.ts";
 import type { FactGateDenyInput } from "./lib/write-gate.ts";
 import { riskFactsOf, tierOf, writeTargetsOf } from "./lib/write-targets.ts";
 import type { FactTier, WriteTarget } from "./lib/write-targets.ts";
+import { isReadOnlyToolCall, readToolTargetsOf } from "./lib/edit-targets.ts";
+import { readSecretDecisionOf } from "./lib/read-gate.ts";
 // 需确认档的判定与两句话构造（宿主无关的那一半，可脱离宿主单测）。
 import { askRequestOf, AskDeduper, dedupKeyOf } from "./lib/confirm.ts";
 // 爆炸半径预演：常量表与渲染是纯函数（可脱离宿主单测），跑子进程那一趟在本文件。
@@ -89,7 +92,12 @@ import { presenceOfAttempt } from "./lib/fs-errors.ts";
 import type { StatAttempt } from "./lib/fs-errors.ts";
 // terminal_send 的调用面归一：text → command，并按终端后端的默认 shell 给方言。
 import { sandboxAppliesTo, shellFaceOf } from "./lib/shell-face.ts";
-import { isApplyPatchToolName, isEditToolName, isReadToolName } from "./lib/tool-names.ts";
+import {
+  isApplyPatchToolName,
+  isEditToolName,
+  isReadLikeToolName,
+  isReadToolName,
+} from "./lib/tool-names.ts";
 import { mountLedgerReader } from "./lib/projection-reader.ts";
 import type { ProjectionsRegistry } from "./lib/projection-reader.ts";
 // 非法密钥模式的点名上报（去重表与设置条目共用一枚）：判定链这里补报 apply 之后才写进来的值。
@@ -178,14 +186,18 @@ import {
   LOCALE_SETTINGS_NAMESPACE,
   messagesFor,
   resolveLocalePreference,
-} from "@jayyuen66/dsh-plugin-shared/lib/locale";
+  applyPatchTargetsOf,
+  scanToolEvents,
+  type SessionEvent,
+  type ToolCallRecord,
+  isRecord,
+  isWorkingDirectory,
+} from "@jayyuen66/dsh-plugin-shared/tool";
 // 共享记录骨架：事件流 → tool/call+tool/result 两张表，
 // 与 quality-gate 共用同一实现；FieldGate 的读/写/引用分类留在本文件。
 // `SessionEvent` 是**官方**判别联合（shared 从 @deepseek-ai/dsh-session 原样 re-export，
 // 两个 PTC 变体由 @deepseek-ai/dsh-tools/types 官方增强并入）：本文件不再自声明
 // 「最小投影」，按 event.type 分支即收窄 data，宿主换形状就编译不过。
-import { applyPatchTargetsOf, scanToolEvents } from "@jayyuen66/dsh-plugin-shared/lib/tool-events";
-import type { SessionEvent, ToolCallRecord } from "@jayyuen66/dsh-plugin-shared/lib/tool-events";
 // 取证台账投影：单元 + 读侧换算 + 采信门（台账不可信 ⇒ undefined ⇒ 回退全量扫描）。
 import { asLedger, callsOf, resultsOf } from "./lib/tool-ledger.ts";
 import type { ResultLedgerRow, ToolLedger } from "./lib/tool-ledger.ts";
@@ -206,7 +218,6 @@ import type { ContextFormed, UserMessage } from "@deepseek-ai/dsh-llm";
 // lesson-loop 上报接口（deny/pass 两条信号与代价采样）：可选读 + 异步统一处理的纪律全在那一层。
 import { reportDeny, reportPass, sampleJudge } from "./lib/lesson-report.ts";
 import type { ReportContext } from "./lib/lesson-report.ts";
-import { isRecord } from "@jayyuen66/dsh-plugin-shared/lib/record";
 import { claimSingleInstance } from "./lib/instance-guard.ts";
 
 /** 事实门教训的类别级稳定签名：lesson-loop 规则卡按
@@ -217,19 +228,14 @@ import { claimSingleInstance } from "./lib/instance-guard.ts";
  *  不丢信息。 */
 const FACTGATE_SIGNATURE = "edit-before-factgate";
 
-// 旧版这里有一枚 `NESTED_UNCONFIRMED_SIGNATURE` 常量，给"`-c` 体未被检查"那一类当稳定签名
-// （理由是命令原文会把同一条教训按套娃形态碎成无数张卡）。那条理由现在由 **lesson-loop 的
-// 类别级归并**承担（`CATEGORY_SIGNATURES` 把 `dangerous-bash` 折成一个稳定键，命令原文改落
-// `evidence.signature`），故上报侧不再需要它：一律传命令原文，既保住"一张卡"，又让人审时
-// 看得见到底是哪条命令触发的。是否需用户确认由 `evidence.needsUserConfirmation` 承载。
-
-/** 成本样本的上报类别：每次判定一条 pass，载荷只有三个数/耗时/输入长度三枚数值。
- *  开关联动 `judgeStats`（默认开），关掉就一条都不出域。 */
+/** 成本样本的上报类别：每次判定一条 pass，成本字段只有面名/耗时/输入长度三枚数值（载荷另带
+ *  cwd 与会话 id，与拒绝上报同一组上下文）。开关联动 `judgeStats`（默认开），关掉就一条都不出域。 */
 const JUDGE_COST_CATEGORY = "judge-cost";
 
 /** 危险 bash 的上报类别：deny /「需确认」/ 放行三条路共用。lesson-loop 按类别折成一张卡，
  *  三处各写字面量就会各记各的。 */
 const DANGEROUS_BASH_CATEGORY = "dangerous-bash";
+const SECRET_PATH_CATEGORY = "secret-path";
 
 /** 官方 `ToolExecution.agent` 去掉可选后的 `Agent`。本包**未**声明 `@deepseek-ai/dsh-agent`
  *  依赖，故经官方成员索引访问取到它，而不 import 类名（zvec-grep 的 lib/routing.ts 同策）。 */
@@ -238,17 +244,17 @@ type OfficialAgent = NonNullable<ToolExecution["agent"]>;
 /** tools.guard 收到的调用签名 = **官方 `ToolExecution` 的本包读取投影**。
  *  两位键名与值域都不再本地重述：
  *  - `name` / `arguments` 直接 `Pick`（installed `@deepseek-ai/dsh-tools/lib/types/index.d.ts`
- *    `ToolExecutionInput` :206 上的 `readonly name: string` :213 与 `readonly arguments: unknown`
- *    :217，两者**必选**，`ToolExecution` :272 原样继承）。旧镜像把 `arguments` 抄成可选，那是
+ *    `ToolExecutionInput` 上的 `readonly name: string` 与 `readonly arguments: unknown`，两者
+ *    **必选**，`ToolExecution` 原样继承）。旧镜像把 `arguments` 抄成可选，那是
  *    一位比契约**更宽**的声明：宿主不交付"缺 arguments 的执行上下文"，宽出来的那一档只会在谓词里
  *    长出测不到的死分支（注释里写「投影不该比契约更宽」，抄的却是宽版——现已归官方）。
  *  - `agent` 一位只能投影、不能取官方类：官方 `Agent.session` 是 dsh-session 的 `Session`
- *    类（`readonly session: Session`，dsh-agent/lib/types/runtime-types.d.ts:143，**必选**），
+ *    类（`readonly session: Session`，dsh-agent/lib/types/runtime-types.d.ts，**必选**），
  *    而 `Session` 带私有字段（`private log` / `private readonly surfaceManager`，
- *    dsh-session/lib/types/index.d.ts:105-107 → TS 按**名义**比较），本包的替身会话永远满足
+ *    dsh-session/lib/types/index.d.ts → TS 按**名义**比较），本包的替身会话永远满足
  *    不了整类。故这里只**借两个键名**（`agent` 由 `ToolExecution` 交出、`session` 由
  *    `OfficialAgent` 交出，官方任一环改名即在此编译不过），值域换成 `SessionLogFace`。
- *  `agent` / `session` 留可选是本包对**跨进程边界**的规则（官方 `agent?: Agent` :219 本就可选，
+ *  `agent` / `session` 留可选是本包对**跨进程边界**的规则（官方 `agent?: Agent` 本就可选，
  *  无 agent 的执行体确实存在；会话是否交得出来只能运行时判），不是替宿主重新裁定必选性。 */
 type GuardExecution = Pick<ToolExecution, "name" | "arguments"> & {
   /** 调用方 agent 链（ToolExecution.agent），会话隔离取证用。
@@ -259,16 +265,16 @@ type GuardExecution = Pick<ToolExecution, "name" | "arguments"> & {
   };
 };
 
-/** `ctx.tools` 的宿主服务 = 官方 `ToolRuntime`（installed dsh-tools/lib/types/index.d.ts:512，
+/** `ctx.tools` 的宿主服务 = 官方 `ToolRuntime`（installed dsh-tools/lib/types/index.d.ts，
  *  cordis `Service` 子类 + 一整套私有字段 → 名义比较，结构替身与本包测试桩都满足不了）的
- *  **方法子集投影**：只 `Pick` 本文件调的 `guard`，签名一个字都不再重述——原文在同文件 `:638`
- *  `guard(guard: ToolGuard): () => void`（谓词类型 `ToolGuard` 在 `:507`，交出
- *  `Readonly<ToolExecution>`；`Context.tools: ToolRuntime` 的官方增强在 `:34`）。
+ *  **方法子集投影**：只 `Pick` 本文件调的 `guard`，签名一个字都不再重述——原文在同文件
+ *  `guard(guard: ToolGuard): () => void`（谓词类型 `ToolGuard` 在同文件，交出
+ *  `Readonly<ToolExecution>`；`Context.tools: ToolRuntime` 的官方增强也在同文件）。
  *  于是 guard 谓词的入参与撤销句柄的返回都跟着官方成员走：官方加一枚必填参数或换掉载荷类型，
  *  本文件当场是编译错误，而不是镜像照样编译通过、调用点静默拿到错形状。
  *  （`ocr-review` / `zvec-grep` 还额外 `Pick` 了 `register`——它们注册工具；本包不注册。）
  *  ⚠ `get` 挂在 **Partial** 上而不是并列的 `Pick`：它只用于探测"这条工具名在不在"（见
- *  `toolPresentOf`），缺席不该让闸门少一条凭证。官方原文在同文件 `:164`
+ *  `toolPresentOf`），缺席不该让闸门少一条凭证。官方原文在同文件
  *  `get(name: string, scope?: ScopeKey): ToolDefinition | undefined`。 */
 type GuardService = Pick<ToolRuntime, "guard"> & Partial<Pick<ToolRuntime, "get">>;
 
@@ -307,21 +313,21 @@ interface SettingsReader {
 }
 
 /**
- * 官方 `SettingsForms`（installed `@deepseek-ai/dsh-settings/lib/types/index.d.ts:62`，
+ * 官方 `SettingsForms`（installed `@deepseek-ai/dsh-settings/lib/types/index.d.ts`，
  * `Service` 子类 + private `ownerContext/revisions/closed/scheduled/presentations` → 名义
  * 比较）的方法子集投影：本文件只用 `describe`（跨命名空间读官方 locale 偏好，见 localeMessages）。
  * 此前这里挂的是**整个类**，那是一条对本包需求的过度声明——它宣称「宿主必须给我一枚完整的
  * settings 服务」，而 `HostCtx` 其余每个宿主服务都只点名自己用到的成员，`isDangerGuardHost`
  * 也只探 `describe` 这一位（多探一项就等于多给闸门一条失败路径）。投影不重述签名：
  * `describe(options?: SettingsDescribeOptions): SettingsDescriptor[]` 的入参与返回都由官方
- * 成员交出（installed :96）。规则同 ocr-review 与 zvec-grep 的 host.ts——区别只在
+ * 成员交出。规则同 ocr-review 与 zvec-grep 的 host.ts——区别只在
  * 那两包还用了 `configure`：本包的页面策略归**设置条目**声明（见 apply 上方注释），故不取。
  */
 type SettingsFormsService = Pick<SettingsForms, "describe">;
 
 /** 预检注入消息的 `source.kind`（本包自己的生产者名）。官方 `MessageSourceMap` 是**合并式
  *  可扩展**的和类型：每个生产者在自己模块里 `declare module` 声明自己的 kind
- *  （dsh-tool-jobs 就是这么声明 `tool-jobs` 的，见其 lib/types/index.d.ts:13-17）。
+ *  （dsh-tool-jobs 就是这么声明 `tool-jobs` 的，见其 lib/types/index.d.ts）。
  *  `form: "notice"`（一次性发生的事）由官方的 `ContextFormed` 判别并要求带 `summary`
  *  ——那条 ≤120 字的一行说明会进 UI 折叠态，也是这条注入的"标题"。 */
 declare module "@deepseek-ai/dsh-llm" {
@@ -368,7 +374,7 @@ type PostDecision = Awaited<ReturnType<PostflightNext>>;
  *  展开出来的对象字面量在判别联合上不收（`exactOptionalPropertyTypes` 下"这一位是 undefined"
  *  与"没有这一位"是两回事）。
  *  `block` 也附：那次调用已经被改判成错误结果，但引用面对模型仍然是有用的事实——
- *  与官方 repeat-tool-reminder 同一条处理（其 src/index.ts:224-225）。 */
+ *  与官方 repeat-tool-reminder 同一条处理（其 src/index.ts）。 */
 function attachContext(downstream: PostDecision, context: UserMessage): PostDecision {
   const contexts = [context, ...(downstream.additionalContexts ?? [])];
   let merged: PostDecision;
@@ -392,34 +398,34 @@ interface HostCtx {
 
   settings: SettingsFormsService;
   /** 可选服务读取：本地面**故意**留着，不吃 `Context["get"]`。官方那是两枚重载
-   *  （installed `@deepseek-ai/cordis/lib/types/reflect.d.ts:14`
+   *  （installed `@deepseek-ai/cordis/lib/types/reflect.d.ts`
    *  `get<K extends string & keyof this>(name: K, strict?: boolean): undefined | this[K]` 与
-   *  :16 `get(name: string, strict?: boolean): any`），而本文件读的两枚名字
+   *  `get(name: string, strict?: boolean): any`），而本文件读的两枚名字
    *  （`SETTINGS_READER`、`lessonLoop`）**都没有**声明进官方 `Context`——`lessonLoop` 在整份
    *  宿主安装里检索为 0 命中（它是本仓 sibling 插件自己 provide 的名字），故任何一枚都只能落到
-   *  :16 那条 `any` 兜底的那一条重载上。那等于把两个调用点从现在的 `unknown` + 函数象限守卫
+   *  `any` 兜底的那一条重载上。那等于把两个调用点从现在的 `unknown` + 函数象限守卫
    *  （`isSettingsReader` / `isLessonLoopReporter`）降级成 `any` 直灌，还会新添一批
-   *  no-unsafe-* 噪音。返回 `undefined` 是官方语义（:12 "or `undefined` when not (yet)
+   *  no-unsafe-* 噪音。返回 `undefined` 是官方语义（"or `undefined` when not (yet)
    *  provided"），这一点本地面与官方一致。 */
   get?: (name: string) => unknown;
   /** 官方效应面（`interface Context extends Pick<Fiber, 'effect'>`，installed
-   *  `@deepseek-ai/cordis/lib/types/fiber.d.ts:8`，两条重载在 :157/:159）——本地不再重述
-   *  工厂签名。⚠ 官方的返回域（`SyncEffect` / `Effect`，:49-51）**不受理 `undefined`**：
+   *  `@deepseek-ai/cordis/lib/types/fiber.d.ts`，两条重载在同文件）——本地不再重述
+   *  工厂签名。⚠ 官方的返回域（`SyncEffect` / `Effect`）**不受理 `undefined`**：
    *  「这一趟没有要清理的东西」在契约里是一枚空 disposer，见 NOOP_DISPOSER。 */
   effect: Context["effect"];
   /** 宿主事件回调，本插件用到三种形状：
    *   - `session/disposed`：接线 fact-gate 会话分片及时回收。载荷不再自己抄成 `{ id?: unknown }`：
    *     它就是官方事件的第一个实参
    *     （`session/disposed(this: Scoped<Session>, session: Session): void`，installed
-   *     `@deepseek-ai/dsh-session/lib/types/index.d.ts:51`，经 cordis `Events` 的官方增强），
+   *     `@deepseek-ai/dsh-session/lib/types/index.d.ts`，经 cordis `Events` 的官方增强），
    *     故 `Parameters<Events["session/disposed"]>[0]` = 官方 `Session` 名义类，本包读的那三位
    *     （`id` / `header` / `snapshotEvents`）由 `SessionLogFace` 承接。
    *   - `settings/document-updated`：locale 偏好缓存的失效信号（见 localeMessages）。
    *   - `tools/pre-execute`：需确认档（`ask`）。它是**瀑布**事件
    *     （`(this: Scoped<ToolRuntime>, exec: ToolExecution, next: () => Promise<PreToolDecision>)`，
-   *     installed dsh-tools :47），故监听器必须把 `next()` 的结果交回去。
+   *     installed dsh-tools），故监听器必须把 `next()` 的结果交回去。
    *   - `tools/post-execute`：预检的 **A 面**（引用面随读取结果出去）。同为瀑布，多一枚
-   *     结果实参（`Readonly<ToolExecutionResult>`，installed dsh-tools :70），返回域是
+   *     结果实参（`Readonly<ToolExecutionResult>`，installed dsh-tools），返回域是
    *     `PostToolDecision`——A 面只在下游 `accept` 上并 `additionalContexts`。
    *   - `fs/observed`：后端每观察一枚目标就报一次（`@deepseek-ai/dsh-fs` 的
    *     `'fs/observed'(target, observation, actor)`，**emit** 模式）。本包只读第一枚实参里
@@ -461,8 +467,8 @@ interface HostCtx {
 
 /**
  * 空 disposer：官方 `Context['effect']` 的工厂返回域是 `SyncEffect` / `Effect`
- *（installed `@deepseek-ai/cordis/lib/types/fiber.d.ts:49-51`，
- * `SyncEffect<T> = Disposable<T> | Iterable<Disposable<T>, void, void>`，:50），两支都
+ *（installed `@deepseek-ai/cordis/lib/types/fiber.d.ts`，
+ * `SyncEffect<T> = Disposable<T> | Iterable<Disposable<T>, void, void>`），两支都
  * **不受理 `undefined`**——「这一趟没有要清理的东西」在官方契约里是一枚空 disposer，而不是
  * 缺省返回。旧代码让工厂走到末尾（`svc.effect(() => { factGate.reset(); })`），是被本地那份
  * 比官方宽的效果类型镜像（`(factory: () => (() => void) | undefined, …) => void`）惯出来的；
@@ -494,25 +500,6 @@ function isDangerGuardHost(value: unknown): value is Context & HostCtx {
   return typeof settings["describe"] === "function";
 }
 
-/** 官方工作目录服务的最小读取接口（`WorkingDirectoryService.get(session: Session): string`，
- *  `@deepseek-ai/dsh-working-directory` src/index.ts:122-124——同步、不做 fs I/O，
- *  所以能在 `ToolGuard` 这道同步谓词里读）。
- *  ⚠ 官方收的是名义类 `Session`，本包的会话类型是 `SessionLogFace` 投影（理由见它自己的注释），
- *  两者在类型上对接不上，故入入参按投影类型写、返回按 `unknown` 收，形状由 `effectiveCwdOf`
- *  现判——与 `readSessionLog` 里那道 `Array.isArray` 是同一条纪律。 */
-interface WorkingDirectoryFace {
-  get?: (session: SessionLogFace) => unknown;
-}
-
-/** 工作目录服务在场守卫：不是记录 ⇒ 没有服务；`get` 存在但不是函数 ⇒ 也不认
- *  （`get` 缺席留给人值守卫 `raw.get?.()`，两种缺席都退回创建期目录）。 */
-function isWorkingDirectory(value: unknown): value is WorkingDirectoryFace {
-  if (!isRecord(value)) {
-    return false;
-  }
-  return value["get"] === undefined || typeof value["get"] === "function";
-}
-
 /** unknown → 稳定字符串键：原始类型转成 String，其余给 ""（会话键只需能区分即可，
  *  避免 no-base-to-string 对任意对象 String() 的默认序列化）。 */
 function stringIdOf(value: unknown): string {
@@ -529,8 +516,8 @@ function stringIdOf(value: unknown): string {
  * 设置界面（schema / 内置默认 / 命名空间）在 `lib/settings-schema.ts` 唯一来源，本文件只是转发
  * 给既有导入方（test/*、client 侧的字段清单）继续用 `from "../host.ts"` 这一条路径。
  *
- * ⚠ 拦截半（本文件）**不再导出 `Config` 键**：0.1.7 的条目 Config 由 cordis 在 apply
- * 之前校验（vendor/cordis/src/fiber.ts:50、:641-664），越界值会让该条目 FAILED。
+ * ⚠ 拦截半（本文件）的默认导出**不再带 `Config` 键**：当前 cordis 的条目 Config 在 apply
+ * 之前校验（vendor/cordis 的 fiber 装配路径：resolveConfig 与 _reload），越界值会让该条目 FAILED。
  * 一份用户可手改的严格 schema 挂在安全闸门上 = 一行笔误就让闸门整体下线（fail-open）。
  * 它现在只挂在设置条目 `danger-guard-settings`（settings-host.ts）上，两条目互相独立：
  * 设置界面炸了只炸设置界面，闸门照装、值落回 BUILTIN_BASE 并大声告警。
@@ -539,36 +526,35 @@ function stringIdOf(value: unknown): string {
 export { BUILTIN_BASE, ConfigSchema, SETTINGS_NS } from "./lib/settings-schema.ts";
 export type { Config } from "./lib/settings-schema.ts";
 // `noteJudgeCost` 的实现搬去了 lib/judge-stats.ts（腾 max-lines 预算），但它一直是
-// host.ts 导出名单的一部分（`types/host.d.ts` 里有它，用例也从这里取）——转发一枚，
-// 对外形状逐字不变，换代不打断任何消费方。
+// host.ts 导出名单的一部分（用例也从这里取）——转发一枚，对外形状逐字不变，换代不打断任何消费方。
 export { noteJudgeCost } from "./lib/judge-stats.ts";
 
 /**
  * 取证器读取的 session 只读取接口：**官方 `Session` 的成员投影**
- * （`@deepseek-ai/dsh-session` 安装态 `lib/types/index.d.ts`：`get id(): SessionId` :122、
- * `readonly header: SessionHeader` :118、
- * `snapshotEvents(fromSeq?: SessionLogOffset, toSeqExclusive?: SessionLogOffset): readonly SessionEvent[]` :192）。
+ * （`@deepseek-ai/dsh-session` 安装态 `lib/types/index.d.ts`：`get id(): SessionId`、
+ * `readonly header: SessionHeader`、
+ * `snapshotEvents(fromSeq?: SessionLogOffset, toSeqExclusive?: SessionLogOffset): readonly SessionEvent[]`）。
  * 不再自己抄字段形状——官方换形状即在此编译不过。
  *
  * `Session` 是名义类（`private log` 等私有字段让它按**名义**比较），故只 `Pick` 三个成员、
  * 不取整类：本插件的替身对象永远满足不了整个类，而 `Pick` 出来的成员形状与官方同源。
  *
- * 三位一律 `Partial`：官方把 `header`/`snapshotEvents` 记成必选成员（:110-117 还写明
+ * 三位一律 `Partial`：官方把 `header`/`snapshotEvents` 记成必选成员（它还写明
  * "a minimal header is synthesized … so `session.header` is always present"），但那句承诺
  * 说的是**宿主自己 `new` 出来的 Session**。这里收的是跨进程边界送来的宿主对象——在位与否
  * 只能运行时判（`buildEvalContext` 里读出的 `typeof reader === "function"`、`effectiveCwdOf`
  * 里对 `session.header?.cwd` 的取值）。官方类型描述宿主**承诺**什么，守卫负责宿主**交付**
  * 什么，两者并存。
- * `SessionHeader.cwd` 官方即 `readonly cwd?: string`（types.ts:104-105），且从 0.2.1-alpha.2
- * 起语义收窄成**创建期**快照（活目录在 `ctx.workingDirectory`，见 `effectiveCwdOf`），
+ * `SessionHeader.cwd` 官方即 `readonly cwd?: string`（dsh-session 的 `SessionHeader` 声明），
+ * 且从 0.2.1-alpha.2 起语义收窄成**创建期**快照（活目录在 `ctx.workingDirectory`，见 `effectiveCwdOf`），
  * 故 `typeof cwdRaw === "string"` 那道守卫在迁移前后都仍然必要（空串另算：长度判定保留）。
  *
- * ⚠ 官方已把 `snapshotEvents` 标为 `@deprecated`（"new calls are prohibited"，:186-187）：
+ * ⚠ 官方已把 `snapshotEvents` 标为 `@deprecated`（"new calls are prohibited"）：
  * 如今这条读只剩**回退**用途——取证台账的主路径是 `ctx.sessionProjections` 上注册的
  * `danger-guard.toolLedger` 单元（lib/tool-ledger.ts），只有注册表缺席/迟到、台账被窗口
  * 或跳号作废时才走到这里（`ToolGuard` 官方签名同步 ⇒ 异步的 `ctx.sessionQuery` 在这道闸门
  * 上用不了，见那个文件的头部说明）。豁免因此**留在**这里，理由从"迁移另案"换成了它兜的那三件事。
- * 形参是带官方类型品牌的 `SessionLogOffset`（types.d.ts:21）而**不是** `number`：读日志首必须
+ * 形参是带官方类型品牌的 `SessionLogOffset`（dsh-session 的 `SessionLogOffset` 声明）而**不是** `number`：读日志首必须
  * 经 `brandNumber<SessionLogOffset>(0)` 送出（见文件头列出的 dsh-brand 值导入）。
  */
 type SessionLogFace = Partial<Pick<Session, "id" | "header" | "snapshotEvents" | "seq">>;
@@ -616,7 +602,7 @@ const preflightScans = new Map<
 >();
 /** 预检发送水位：`会话id|目标` → refs 的发送位次。
  *  A 面写在 `tools/post-execute`：它的证据随读取结果一起被 loop 收下
- *  （`agent-loop/src/tool-calls.ts:157`，"for the next step boundary"），不靠会话日志里
+ *  （`agent-loop` 的 `tool-calls` 注释，"for the next step boundary"），不靠会话日志里
  *  能不能看见——正因如此它比旧版那条 `agent.inject()` 可靠：inject 排在 next pre-step，
  *  官方明说可能被取消/丢弃，而水位却会把它记成"补过了"。 */
 const preflightDelivered = new Map<string, DeliveryWatermark>();
@@ -889,10 +875,10 @@ function isSettingsReader(value: unknown): value is SettingsReader {
  * 一次守卫调用的配置快照：现读**另一个条目**（设置条目 danger-guard-settings）挂出的
  * 值取值接口。
  *
- * 0.1.6 这一步是 `scope.get()`（register 的返回类型）+ `mergeRowConfig` 合底座；
- * 0.1.7 迁移的第一版是让 cordis 把校验过的行 config 直接交进本条目的 apply——**那等于
+ * 早期版本这一步是 `scope.get()`（register 的返回类型）+ `mergeRowConfig` 合底座；
+ * 迁移到条目 id 的第一版是让 cordis 把校验过的行 config 直接交进本条目的 apply——**那等于
  * 把安全闸门的存活绑在用户可手改的配置上**：越界值（`maxDenies: 0`）在 apply 之前就让
- * 条目 fiber FAILED（vendor/cordis/src/fiber.ts:50、:641-664），闸门整体下线（fail-open，
+ * 条目 fiber FAILED（vendor/cordis 的 fiber 装配路径），闸门整体下线（fail-open，
  * 比"设置没生效"严重得多）。现在严格 schema 定义在设置条目里，本条目读它两件事都成不了：
  *  1. 设置条目不在组合里 / 被 disabled → 它没 apply 过 → 没有取值接口；
  *  2. 设置条目 FAILED（行 config 越界，炸在**它自己的** fiber 上）→ 同样没有取值接口
@@ -1119,11 +1105,10 @@ const nonEmptyStr = (value: unknown): string | undefined =>
 /** 会话**当前**的工作目录。
  *
  *  `SessionHeader.cwd` 从宿主 0.2.1-alpha.2 起只是**创建期**快照（官方注释
- *  "Absolute working directory the session was created in"，dsh-session types.ts:104-105；
- *  同文件 :533 把 header 整体定性为 detached creation metadata），活目录搬到了
- *  `ctx.workingDirectory`：宿主侧 bash 已改读它（tool-bash src/index.ts:487
- *  `await ctx.workingDirectory.ensure(exec.agent, exec.signal)`），换目录由
- *  `working_directory` 工具与该服务的 `set` 提交（src/index.ts:160-172）。
+ *  "Absolute working directory the session was created in"，dsh-session 的 `SessionHeader` 声明；
+ *  同处把 header 整体定性为 detached creation metadata），活目录搬到了
+ *  `ctx.workingDirectory`：宿主侧 bash 已改读它（tool-bash 的 `ensure(exec.agent, exec.signal)`），换目录由
+ *  `working_directory` 工具与该服务的 `set` 提交。
  *  于是"继续读 header.cwd"不是风格问题而是判据错位：会话 `cd` 之后，相对目标会被
  *  归一到**旧**目录，`<当前目录>/.ssh/config` 这枚密钥路径会按
  *  `<建会话目录>/.ssh/config` 去判——该拦的拦不住；反向也有，`presenceOf`/`realpathOf`
@@ -1144,10 +1129,10 @@ function effectiveCwdOf(svc: HostCtx, session: SessionLogFace | undefined): stri
  * undefined = 证据不可得（会话没交出来 / 返回的不是数组）⇒ 调用方按 undeterminable 降级。
  */
 function readSessionLog(session: SessionLogFace): readonly SessionEvent[] | undefined {
-  // 官方 `snapshotEvents` 自带 `@deprecated`（dsh-session/lib/types/index.d.ts:186-187
+  // 官方 `snapshotEvents` 自带 `@deprecated`（dsh-session/lib/types/index.d.ts
   // "new calls are prohibited"）：把这里钉回官方成员之后，lint 的 typescript/no-deprecated
-  // 才**第一次**看得见它——旧版自己抄的那份没有那枚标记，那条绿一直是假的。如今这条读只剩回退
-  // 用途（主路径见 lib/tool-ledger.ts），豁免因此留在这里并写清它兜的是哪三件事。
+  // 才看得见它。如今这条读只剩回退用途（主路径见 lib/tool-ledger.ts），豁免因此留在这里
+  // 并写清它兜的是哪三件事。
   // oxlint-disable-next-line typescript/no-deprecated -- 回退扫描的全量同步事件读（投影不可用时才走），主路径见 tool-ledger 投影；官方替代 `sessionQuery.observeSession()` 是异步，而本读落在 `ToolGuard` 谓词里（官方签名不收 Promise），改 await 即动判定链
   const reader = session.snapshotEvents;
   // 形参带官方类型品牌（`SessionLogOffset`）：0 必须经 `brandNumber<…>(0)` 送出（类型品牌在
@@ -1187,7 +1172,7 @@ function ledgerRows(
  *  `evidenceFor` 已经算出的 `logSeq`：两者同源同值，`assembleGaps` 的比对正是拿它跟
  *  `staleBase` 比。
  *  A 面不必等这条消息落进日志：additionalContexts 随本次结果一起被 loop 收下
- *  （`agent-loop/src/tool-calls.ts:157`「for the next step boundary」），位次取当刻即可。 */
+ *  （`agent-loop` 的 `tool-calls` 注释「for the next step boundary」），位次取当刻即可。 */
 const deliverySeqOf = (req: PreflightRequest, input: FactEvidenceInput): number => {
   const { seq } = req.session;
   return typeof seq === "number" ? seq : input.logSeq;
@@ -1286,7 +1271,7 @@ function rememberScopeHitInto(
  *  的形态），不是宿主事件形状的第二份抄本 —— 抄官方形状的那一份已经删了（原 FactEvent），
  *  事件流一律按 shared 的官方 SessionEvent 判别联合读。
  *
- *  四个字段**全部**从 shared 的 `ToolCallRecord`（`@jayyuen66/dsh-plugin-shared/lib/tool-events`）
+ *  四个字段**全部**从 shared 的 `ToolCallRecord`（`@jayyuen66/dsh-plugin-shared/tool`）
  *  取形，本文件不再各自重述：
  *  - `callId` / `seq` 直接 `Pick`。台账键**故意不是**官方 `ToolCallId` / `SessionSeq`：
  *    shared 的 `usableCallId` 把空串归一为 `undefined`，空 callId 因此永远冒充不了一枚键
@@ -1294,7 +1279,7 @@ function rememberScopeHitInto(
  *    `ToolCallRecord["seq"]` 的注释里明写它不是官方 `SessionSeq`（消费方按窗口切片读流，
  *    切片下标才是它们的游标语义）。
  *  - `name` 直接取 `ToolCallRecord["name"]`：shared 侧已收窄为必选 `string`（官方两个事件
- *    分支都这么声明，见 shared 的 `lib/tool-events.ts`）。原先这里得写 `NonNullable<>`、并在
+ *    分支都这么声明，见 shared 的 `tool-events` 模块，现经 `./tool` 导出）。原先这里得写 `NonNullable<>`、并在
  *    scanToolCalls 里先判一次 `call.name !== undefined`，只因为 shared 把一个从不做运行时
  *    校验的字段放成了可空——那道判空永远成立，白白逼消费方多写一道。
  *  - `a` 即 `ToolCallRecord["arguments"]`（已解析的 `Record<string, unknown>`）。 */
@@ -1592,9 +1577,7 @@ function resolveResultLedger(ctx: EvalCtx, ledger: CallLedger): ResultLedger {
   };
   const { results } = ctx;
   for (const result of results) {
-    if (result.callId !== undefined) {
-      settleResultEvent(state, ledger, result.callId, result.isError, result.seq);
-    }
+    settleResultEvent(state, ledger, result.callId, result.isError, result.seq);
   }
   // 无 callId 的调用等不到成败回填：**状态未知**，不是成功。
   //
@@ -2223,12 +2206,11 @@ type SecretFaceOpts = EditDangerOptions & {
   resolvedPaths: Readonly<Record<string, readonly string[]>>;
 };
 
-function secretOptsOf(
-  args: Record<string, unknown>,
+function secretOptsForTargets(
+  targets: readonly string[],
   cfg: Config,
   cwd: string | undefined,
 ): { targets: readonly string[]; opts: SecretFaceOpts } | undefined {
-  const targets = declaredTargets(args);
   // 密钥词表在这里现读：strArray 接受未经 schema 校验的值，与调用点那两处同一种做法。
   const secretPatterns = strArray(cfg.extraSecretPatterns, "extraSecretPatterns");
   return targets.length === 0
@@ -2243,6 +2225,14 @@ function secretOptsOf(
           resolvedPaths: resolvedFormsOf(targets, cwd, realpathOf),
         },
       };
+}
+
+function secretOptsOf(
+  args: Record<string, unknown>,
+  cfg: Config,
+  cwd: string | undefined,
+): { targets: readonly string[]; opts: SecretFaceOpts } | undefined {
+  return secretOptsForTargets(declaredTargets(args), cfg, cwd);
 }
 
 // ══ 预检（Phase 2）══════════════════════════════════════════════════════════════
@@ -2555,13 +2545,9 @@ function preflightRequestFactory(wiring: PreflightWiring): PreflightRequestOf {
   };
 }
 
-/** 需确认档的返回域：`ask` 那一分支（官方 `PreToolDecision` 是判别联合，写成整条联合的话
- *  取值处过不了类型检查 —— 那正是"不许猜契约"的编译期体现）。判定与文案的构造在
- *  `lib/confirm.ts`，预演在 `lib/blast-radius.ts`，这里只留"翻成官方那一分支"。 */
-type AskDecision = Extract<PreDecision, { kind: "ask" }>;
-
-/** 需确认档的接线口（`apply` 只留一行接线）。异步：`ask` 档还要跑一趟只读预演。 */
-type ConfirmOf = (exec: PreExecuteParams[0]) => Promise<AskDecision | undefined>;
+/** 需确认档的接线口（`apply` 只留一行接线）。异步：`ask` 档还要跑一趟只读预演。
+ *  读取面的不可询问档也会在这里直接返回 `deny`，所以返回域是整条预执行决定，而不是只留 ask。 */
+type ConfirmOf = (exec: PreExecuteParams[0]) => Promise<PreDecision | undefined>;
 
 /**
  * 下游放行后本插件要做的补充决定：需确认档（零 I/O 的同步判定 + 只读预演）。
@@ -2689,6 +2675,78 @@ const reportContextOf = (wiring: GuardWiring, exec: GuardExecution): ReportConte
   sessionId: exec.agent?.session?.id,
 });
 
+/** 读取面密钥闸的入参：八位打包成一位，守住 max-params（与 `GuardWiring` 同一条理由）。 */
+interface ReadGateInput {
+  readonly wiring: GuardWiring;
+  readonly exec: PreExecuteParams[0];
+  readonly cfg: Config;
+  readonly args: Record<string, unknown> | undefined;
+  readonly facts: PolicyFacts;
+  readonly table: DangerGuardMessages;
+  readonly cwd: string | undefined;
+  readonly deduper: AskDeduper;
+}
+
+/**
+ * 原生/MCP 读取面的密钥读取闸（`tools/pre-execute` 的补充决定）。
+ *
+ * 只对**纯读取**求值：带写载荷或写动作的 `read` 不算读，交给 guard 的写类密钥闸硬拒。
+ * 命中目标后按 `secretRead` 四档表判：allow 交回 `undefined`（继续后续 shell 判定），
+ * ask / deny 在这里落成官方预执行决定，并走与 shell `ask` 同一条去重 / 上报 / 统计。
+ */
+function readGateDecisionOf(input: ReadGateInput): PreDecision | undefined {
+  const { wiring, exec, cfg, args, facts, table, cwd, deduper } = input;
+  const targets =
+    cfg.enabled && isReadOnlyToolCall(args ?? {}) ? readToolTargetsOf(exec.name, args ?? {}) : [];
+  const built = targets.length === 0 ? undefined : secretOptsForTargets(targets, cfg, cwd);
+  const readSecret =
+    built === undefined ? undefined : readSecretDecisionOf(targets, facts, table, built.opts);
+  let decision: PreDecision | undefined;
+  if (readSecret !== undefined) {
+    if (readSecret.ask === undefined) {
+      // deny：完全权限之外的不可询问档，或用户预设为 never；没有可弹的审批，直接拒。
+      noteRuleHit("secretRead", "deny");
+      reportDeny(reportContextOf(wiring, exec), {
+        category: SECRET_PATH_CATEGORY,
+        signature: readSecret.target,
+        detail: readSecret.reason,
+        evidence: {
+          tool: exec.name,
+          needsUserConfirmation: false,
+          verdict: readSecret.verdict,
+          mode: facts.mode,
+        },
+      });
+      decision = { kind: "deny", reason: readSecret.reason };
+    } else {
+      const readAsk = readSecret.ask;
+      const freshRead = deduper.shouldReport(
+        exec.agent?.session.id,
+        dedupKeyOf(readAsk.key, readAsk.command),
+      );
+      if (freshRead) {
+        noteRuleHit(readAsk.key, "ask");
+        reportDeny(reportContextOf(wiring, exec), {
+          category: SECRET_PATH_CATEGORY,
+          signature: readSecret.target,
+          detail: readAsk.reason,
+          evidence: {
+            tool: exec.name,
+            needsUserConfirmation: true,
+            verdict: readSecret.verdict,
+            mode: facts.mode,
+          },
+        });
+      } else {
+        noteAskSkipped(readAsk.key);
+      }
+      // 读取面不测爆炸半径：目标已由 secretRead 表判过，`read` 也没有可预演的删除面。
+      decision = { kind: "ask", ...withBlast(readAsk, undefined, table) };
+    }
+  }
+  return decision;
+}
+
 /** 结构化拒绝身份：宿主 `ToolGuardDenial.info` 会随 `tool/result.error.info` 落到结果里。
  *  `name` 是稳定的错误类名，`code` 是规则键；`reason` 不重复长文案（宿主已有 reason）。 */
 function guardDenialOf(
@@ -2781,11 +2839,26 @@ function confirmFactory(
       exec.agent?.session,
       cwd,
       facts,
-      sandboxAppliesTo(exec.name, args),
+      sandboxAppliesTo(exec.name, args, facts.mode),
     );
     // 与 guard 同一条调用面归一：terminal_send 的 text 折成 command、MCP shell 的 command
     // 折成 bash/pwsh 调用面、方言按工具身份/平台给。
     const face = shellFaceOf(exec.name, args);
+    // 原生/MCP 读取面的密钥读取闸先于 shell 判定：读取面没有 shell 调用面，命中时
+    // 直接交回 ask / deny；allow 或未命中则继续走下面的 shell 规则。
+    const readDecision = readGateDecisionOf({
+      wiring,
+      exec,
+      cfg,
+      args,
+      facts,
+      table,
+      cwd,
+      deduper,
+    });
+    if (readDecision !== undefined) {
+      return readDecision;
+    }
     const ask = cfg.enabled
       ? askRequestOf(
           face.name,
@@ -2898,6 +2971,13 @@ function secretJudgeOf(
   args: Record<string, unknown>,
 ): SecretJudge {
   const { messages, cfg, cwd } = rt;
+  // 纯读取的读类工具（原生 read / read_image、str_replace_editor view、MCP 读工具）不归
+  // 写类密钥闸硬拒：它们的处置在 `tools/pre-execute` 里按 secretRead 四档表求（完全权限
+  // 档放行、可询问档问一次、问不了的档降级为拒）。带写载荷/写动作的 read 不算纯读，
+  // 继续落到下面的 editDanger，避免「名曰 read、实为写」借读取面漏过写闸。
+  if (isReadLikeToolName(name, args["command"]) && isReadOnlyToolCall(args)) {
+    return { reason: undefined, cost: { face: "secret", ms: 0, length: 0, judged: false } };
+  }
   // 非法/超长的扩展模式要在这一层点名上报（值判定本身在 lib 的 partition 里）。
   // 设置条目 apply 时已经报过一次，这里是给 apply 之后才写进来的值兜底；同一串只报一次。
   const secretPatterns = strArray(cfg.extraSecretPatterns, "extraSecretPatterns");
@@ -2922,7 +3002,7 @@ function secretJudgeOf(
       reason = messages[denial.key];
       const forms = built.opts.resolvedPaths[denial.target] ?? [];
       reportDeny(reportContextOf(wiring, exec), {
-        category: "secret-path",
+        category: SECRET_PATH_CATEGORY,
         signature: denial.target,
         detail: reason,
         // 解析形一起进上报：被拦的是"声明路径"还是"它背后的那个真实路径"，看教训时要有这一格。
@@ -2974,9 +3054,9 @@ function localeMessagesOf(svc: HostCtx): () => DangerGuardMessages {
 /**
  * 装配闸门（**拦截半**，profile 条目 `danger-guard`）。
  *
- * 本条目**故意没有 `Config` 键**：0.1.7 的条目 config 由 cordis 在 apply 之前按条目的
- * `Config` schema 校验（vendor/cordis/src/fiber.ts:50、:641-664），越界值即 FAILED。
- * 用户可编辑的严格 schema 挂在安全闸门上，等于"一行笔误 = 闸门下线"（0.1.6 不是这样：
+ * 本条目**故意没有 `Config` 键**：当前 cordis 的条目 config 在 apply 之前按条目的
+ * `Config` schema 校验（vendor/cordis 的 fiber 装配路径），越界值即 FAILED。
+ * 用户可编辑的严格 schema 挂在安全闸门上，等于"一行笔误 = 闸门下线"（早期版本不是这样：
  * 注册抛错会被捕获、退回内置底座，闸门继续拦）。现在设置面独立成条目
  * `danger-guard-settings`（settings-host.ts），它炸只炸设置面；本条目永远装配成功，
  * 值每次调用现读那个条目的投影（settingsConfig）。
@@ -3042,7 +3122,7 @@ export function apply(ctx: Context): void {
   }
 
   // 页面策略（configure({ auto: false })）归**设置条目**声明：它才是表单的 owner，
-  // 而宿主按 fiber 记录页面策略（settings/index.ts:311 presentations.get(entry.fiber)）。
+  // 而宿主按 fiber 记录页面策略（settings/index.ts 的 `presentations.get(entry.fiber)`）。
   // 拦截半不再碰 configure，宿主服务守卫也就只探 describe。
 
   const localeMessages = localeMessagesOf(svc);
@@ -3140,13 +3220,14 @@ export function apply(ctx: Context): void {
       // 档位事实与逐命中实际处置先算：扫描层按后者排序，否则串行命令里"本档已放行的前段"
       // 会吞掉"仍要拦的后段"；沙箱覆盖的 rmrf 尤其如此（排序时 deny、处置时 allow）。
       const facts = policyFactsOf(svc, exec.agent?.session, false);
-      // MCP 的 stdio 子进程与显式 `sandbox_permissions` 升权都不在常驻沙箱之下：
-      // 这两类调用不能拿 `sandboxCovers` 给 `rmrf` 让路（详见 lib/shell-face.ts）。
+      // MCP 的 stdio 子进程、严格更宽的升权，以及更弱/完全权限下的等值重复，都不在常驻沙箱之下：
+      // 这类调用不能拿 `sandboxCovers` 给 `rmrf` 让路。只有“等值且收窄”的重复仍算沙箱内
+      // （宿主把它当 no-op 返回 effectiveMode），判据本体与逐格理由见 lib/shell-face.ts。
       const effective = dispositionFactory(
         exec.agent?.session,
         rt.cwd,
         facts,
-        sandboxAppliesTo(name, args),
+        sandboxAppliesTo(name, args, facts.mode),
       );
       // 命令行工具的调用面归一（terminal_send 的 text → command + 终端后端默认 shell 的方言）：
       // bash 闸与需确认档共用这一份，否则「guard 拦得住、审批看不见」会在新工具名上重演。

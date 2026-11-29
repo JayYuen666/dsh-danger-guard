@@ -7,7 +7,6 @@ node_modules/
 /host.js
 /settings.js
 /coverage/
-/types/
 # 本地打包与联调留下的产物、macOS 目录噪声：都不是物料。
 /*.tgz
 .DS_Store

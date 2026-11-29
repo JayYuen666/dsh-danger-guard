@@ -3,7 +3,7 @@
  * `sessionProjections` 单元，守卫里经 `stateOf()` **同步**读。
  *
  * 为什么必须是投影而不是别的：`ToolGuard` 官方签名是同步的
- * （installed @deepseek-ai/dsh-tools/lib/types/index.d.ts:522
+ * （installed @deepseek-ai/dsh-tools/lib/types/index.d.ts
  * `(execution: Readonly<ToolExecution>) => string | undefined`），而 `ctx.sessionQuery`
  * 的每条读取接口都是 `Promise` ⇒ 异步读法在这道闸门上根本不成立；`Session` 上未弃用的同步
  * 成员只有 `seq` / `isOwnSeq`，交不出事件。三条同步读取接口（`snapshotEvents` / `eventAt` /
@@ -25,11 +25,11 @@
 import { z } from "zod";
 import type { SessionEvent, SessionHeader, SessionLogOffset } from "@deepseek-ai/dsh-session";
 import type { ProjectionDefinition } from "@deepseek-ai/dsh-session-projection";
-import { toolEventRowsOf } from "@jayyuen66/dsh-plugin-shared/lib/tool-events";
-import type {
-  ToolCallRecord,
-  ToolResultRecord,
-} from "@jayyuen66/dsh-plugin-shared/lib/tool-events";
+import {
+  toolEventRowsOf,
+  type ToolCallRecord,
+  type ToolResultRecord,
+} from "@jayyuen66/dsh-plugin-shared/tool";
 
 /** 本包投影单元的注册键（host-only：不声明 wire ⇒ 不进客户端快照）。 */
 export const LEDGER_KEY = "danger-guard.toolLedger";
@@ -76,9 +76,12 @@ export interface LedgerResultRow {
  * shared 的 `ToolResultRecord` 会随宿主能力增加诊断字段（例如失败身份 `error`）；
  * 它们不进投影状态：本包不消费，而每加一个状态字段都要求 `stateVersion` 抬版、旧缓存
  * 整份失效。需要用到某个字段时再单独加并抬版本，读侧换算因此显式只挑这三位。
+ *
+ * `callId` 必填：旧缓存里 `callId: null` 的坏行在读侧丢弃（没有配对键的结算无法归属），
+ * 不把 `undefined` 带进判定侧——那只会多一个永远走不到的跳过分支。
  */
 export interface ResultLedgerRow {
-  readonly callId: string | undefined;
+  readonly callId: string;
   readonly isError: boolean;
   readonly seq: number;
 }
@@ -180,14 +183,6 @@ function callRecordOf(row: LedgerCallRow): ToolCallRecord {
   };
 }
 
-function resultRecordOf(row: LedgerResultRow): ResultLedgerRow {
-  return {
-    callId: row.callId ?? undefined,
-    isError: row.isError,
-    seq: row.seq,
-  };
-}
-
 /**
  * shared 记录 → 状态行（`null` 形态，见 LedgerCallRow 的 JSON 往返理由）。
  *
@@ -198,8 +193,8 @@ function resultRecordOf(row: LedgerResultRow): ResultLedgerRow {
  * （`validateSessionEventData` 自述不校验完整载荷）。
  * 判据与 shared 的 `usableName` 同形：非串、或空串都算没有。
  *
- * 与 shared 的分工：那边在**读侧**滤（扫描层整条不出行），本表在**写侧**再兜一道。装着的
- * 0.1.2 里 `ToolCallRecord.name` 的类型已经是 `string`，所以这一分支从 `applyEvent` 走不到
+ * 与 shared 的分工：那边在**读侧**滤（扫描层整条不出行），本表在**写侧**再兜一道。当前
+ * shared 里 `ToolCallRecord.name` 的类型已经是 `string`，所以这一分支从 `applyEvent` 走不到
  * （见下面的 v8 ignore）。留着它的理由是失效代价不对称：多写一行坏行 = 整份台账永久作废，
  * 少折一行 = 对一条本就无名的事件不做记录；而编译期管不到真实载荷——宿主漂移与持久缓存
  * 回填都能送来类型声明之外的东西。
@@ -226,7 +221,7 @@ function callRowOf(record: ToolCallRecord): LedgerCallRow | undefined {
 }
 
 function resultRowOf(record: ToolResultRecord): LedgerResultRow {
-  return { callId: record.callId ?? null, isError: record.isError, seq: record.seq };
+  return { callId: record.callId, isError: record.isError, seq: record.seq };
 }
 
 /**
@@ -312,5 +307,7 @@ export function callsOf(ledger: ToolLedger): ToolCallRecord[] {
 
 /** 台账 → 判定消费的 result 三位（见 {@link ResultLedgerRow}）。 */
 export function resultsOf(ledger: ToolLedger): ResultLedgerRow[] {
-  return ledger.results.map(resultRecordOf);
+  return ledger.results.flatMap((row) =>
+    row.callId === null ? [] : [{ callId: row.callId, isError: row.isError, seq: row.seq }],
+  );
 }

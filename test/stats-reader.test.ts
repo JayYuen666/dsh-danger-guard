@@ -2,7 +2,7 @@
 //
 // 为什么单列一份：0.1.3 把这条读取接口接成 `ctx.remote`（未 inject）⇒ cordis 读即抛 ⇒ 整条 client
 // 入口不激活、web boot 失败（页面卡在错误页）。修法走 `ctx.get`（显式读取，不受 inject 门禁），
-// 而 `test/client-card.test.ts` 的 inject门禁测试替身只覆盖"入口不碰未声明服务"这一条；这一份补的是
+// 而 `test/client-card.test.ts` 的 inject 门禁测试替身只覆盖"入口不碰未声明服务"这一条；这一份补的是
 // 读取接口自己的行为：**挂载一次**（幂等）、**命名空间按 `remote.<ns>` 键读**、失败如实抛出。
 import { describe, it } from "vitest";
 import { strict as assert } from "node:assert";
@@ -224,7 +224,7 @@ describe("topLines：排序与裁剪", () => {
     assert.deepEqual(
       topLines(counts, Number.MAX_SAFE_INTEGER + 1),
       [],
-      "超过安全整数的值不是合法条数（它已经不是自己那枚常量的精确表示了）",
+      "超过安全整数的值不是合法条数",
     );
     // 类型上收不住"调用方漏传"：`limit: number` 在运行期仍可能收到 undefined（JS 调用方或
     // 上游可选字段忘了判），那一支必须与 0 同形，而不是让 slice 自己解释 undefined。

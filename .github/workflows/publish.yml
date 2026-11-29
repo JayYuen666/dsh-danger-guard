@@ -126,13 +126,18 @@ jobs:
           # 本包自身也要查：只查依赖的话，「版本号没进 main 就触发 workflow」这个最常见的
           # 失败模式预检根本发现不了，只能等 publish 自己以版本冲突收尾。
           # 判据是**本地要发的那个版本**是否已在 registry 上，不只看包名在不在。
+          # 用仓内 Node 脚本读 registry，不用 `curl | node`：后者会被 Scorecard 记成
+          # `downloadThenRun`，哪怕这里只是解析 JSON。
           pkg_version="$(node -p 'require("./package.json").version')"
           echo "本地版本：$pkg_version"
-          published=$(curl -s --max-time 20 --retry 3 --retry-connrefused "https://registry.npmjs.org/@jayyuen66%2fdsh-danger-guard" | node -e 'let s="";process.stdin.on("data",(d)=>{s+=d}).on("end",()=>{try{const j=JSON.parse(s);process.stdout.write(Object.keys(j.versions??{}).includes(process.argv[1])?"yes":"no")}catch{process.stdout.write("error")}})' "$pkg_version")
+          if ! published="$(node .github/scripts/registry-version.mjs "@jayyuen66/dsh-danger-guard" "$pkg_version")"; then
+            echo "::error::读本包失败——先查 registry 状态再发"
+            exit 1
+          fi
           case "$published" in
             yes) echo "::error::registry 上已存在 @jayyuen66/dsh-danger-guard@$pkg_version——先改 package.json 的 version 再发"; exit 1;;
             no) echo "判读：该版本尚未发布，可以发";;
-            *) echo "::error::读本包失败（响应不是预期的 JSON）——先查 registry 状态再发"; exit 1;;
+            *) echo "::error::读本包失败（脚本没有给出 yes/no）——先查 registry 状态再发"; exit 1;;
           esac
           code=$(curl -s --max-time 20 --retry 3 --retry-connrefused -o /dev/null -w "%{http_code}" "https://registry.npmjs.org/@jayyuen66%2fdsh-plugin-shared")
           echo "读 @jayyuen66/dsh-plugin-shared：HTTP $code"
@@ -184,8 +189,9 @@ jobs:
           pnpm publish --no-git-checks --access public --provenance
           # 发布命令成功不等于 registry 已可读：轮询到该版本真的出现为止（上限 5 分钟）。
           # 读不到就红，避免「命令成功、registry 上是空的」被当成发完了。
+          # 同样走仓内脚本，避免 `curl | node` 被记成 downloadThenRun。
           for attempt in $(seq 1 30); do
-            if curl -s --max-time 20 --retry 3 --retry-connrefused "https://registry.npmjs.org/@jayyuen66%2fdsh-danger-guard" | node -e 'let s="";process.stdin.on("data",(d)=>{s+=d}).on("end",()=>{try{const j=JSON.parse(s);process.stdout.write(Object.keys(j.versions??{}).includes(process.argv[1])?"yes":"no")}catch{process.stdout.write("error")}})' "$pkg_version" | grep -qx yes; then
+            if [ "$(node .github/scripts/registry-version.mjs "@jayyuen66/dsh-danger-guard" "$pkg_version")" = "yes" ]; then
               echo "registry 已可见 @jayyuen66/dsh-danger-guard@$pkg_version"
               exit 0
             fi

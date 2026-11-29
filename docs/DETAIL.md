@@ -1,22 +1,36 @@
 # Danger guard
 
-Stops destructive commands before they run, and requires evidence before a file is edited for the first time in a session.
+Stops destructive commands before they run, protects credential paths, and requires evidence before a file is edited for the first time in a session.
 
-## What the card changes
+![Capability map covering command safety, file safety, first-edit evidence, permissions, observability, integrations, and privacy.](images/capability-map.svg)
 
-- **Interception** — `enabled` (on by default) keeps the whole guard active; turning it off skips both the command blocking and the first-edit gate, so every command and edit passes. `factGateEnabled` (on by default) requires reading the file and running a reference search before its first edit, and the strictness follows the risk tier. `apply_patch` is judged per operation target; a patch whose targets cannot all be enumerated — empty, rejected by the official parser, or over the 128-target budget — is refused outright, and that refusal stands even with `factGateEnabled` off.
-- **Verdicts** — `judgeStats` (on by default) folds each verdict's duration and input size into a rolling summary line in the host log, and with lesson-loop installed sends one `judge-cost` pass per verdict (face, milliseconds, character count — never the command text or a path); off hides those samples and changes no verdict. `maxDenies` (1–5, default 2) is how many consecutive non-converging denials one target may collect: once they exceed that count the write is released with a warning, and while a `read` gap is still open the quota is withheld — reading the file is the one piece of evidence no quota waives. A verdict that cannot be determined asks the user instead and consumes nothing. `strictMode` (off) ignores the risk tiers so every code file's first edit runs the full probe; document-extension targets and non-edit tools stay outside the gate either way.
-- **Tiers** — `smallEditChars` (200) is the inclusive ceiling of the low tier and `bigEditChars` (2000) the exclusive floor of the top one: a 200-character write is low, a 2000-character one is mid. Size never decides alone — creating a file, touching an exported signature, a manifest/lockfile/assembly path, or a write whose size cannot be measured all promote to the top tier. The low tier only asks for `read`; reference search is asked from the middle tier up, and the layer probes only at the top. `refSearchTools` (`grep`, `glob`, `zg_search`) lists which tools count as reference-search evidence — a name that appears only in `refSearchStrictTools` (`zg_search`) earns nothing, that list switches on the strict root-and-path-signature criterion. If `smallEditChars` is not below `bigEditChars`, the middle tier is unreachable and both values fall back to the built-in pair with a one-time warning.
-- **Your own patterns** — `extraTestDirs`, `extraDevServerWords`, `extraDevRunArgs` extend the test-layer, dev-server and dev-command recognisers; `extraSecretPatterns` adds secret patterns, validated and compiled one by one when the settings entry is assembled — a fragment that fails validation never takes effect and is named in the log, and the same string is named only once even when it is written after that assembly.
-- **Out-of-range input** — when a numeric draft is out of range (for example `maxDenies` set to 0), saving is blocked and named on the save bar; Revert stays clickable, and saving resumes once the value is legal.
+The map covers the plugin's user-facing feature families. Exact command spellings, exceptions, and the full permission-preset matrix stay in the package README.
 
-Everything on the card is read per decision, so a change takes effect on the next call without restarting the host.
+## How a verdict is decided
 
-## Values without a knob on the card
+![Three independent checks combine into an allow, ask, or deny verdict before the host dispatches a tool call.](images/guard-flow.svg)
 
-Nothing here needs a restart: every value written through the card is read again at the next decision.
+A denial stops the call and gives the model a reason plus a specific way out. An `ask` verdict goes through the host's approval flow. The permission preset and the sandbox boundaries decide the final disposition; the full matrix is in the package README.
 
-One value has no knob on the card: `preflightEnabled` is volatile, but the settings entry registers its form with `auto: false`. It is reachable through the settings row `config:`, not through the card.
+## First-edit evidence
+
+The fact gate checks successful reads, project-level reference searches, and the test/e2e/docs layers required by the write's risk tier.
+
+![Low, middle, and high risk edits require different evidence; quota release never waives a missing read.](images/fact-gate-tiers.svg)
+
+The settings card exposes the thresholds and search-tool names used by this flow. Evidence counts only when the underlying tool call succeeded. If the evidence cannot be determined, the gate asks the user instead of silently allowing the edit.
+
+`apply_patch` has a fixed boundary outside the card: every operation target is checked separately, and an empty patch, one the official parser rejects, or one over the 128-target budget is refused outright. That refusal still applies when `factGateEnabled` is off.
+
+## The settings card is the reference
+
+Every visible field on the **danger-guard** card carries its own hint, in the host's language. Defaults, ranges, and the effect of changing each value belong there; this document does not keep a second field list that can drift.
+
+All values written through the card are read again at the next decision, so changes take effect without restarting the host.
+
+## Settings outside the card
+
+`preflightEnabled` is the only settings field without a card control. It is volatile, but the settings entry registers its form with `auto: false`; set it in the settings row's `config:` block instead. Turning it off only removes the reference context attached to a read result, not the fact gate's evidence requirements.
 
 ## What it needs from outside
 

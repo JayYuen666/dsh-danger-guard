@@ -21,7 +21,7 @@ import plugin, { BUILTIN_BASE } from "../host.ts";
 import type { Config } from "../host.ts";
 import { SETTINGS_READER } from "../lib/settings-schema.ts";
 import { call, result, unrelated } from "./fixtures/events.ts";
-import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/lib/tool-events";
+import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/tool";
 
 /** 事实门的拒绝理由统一带此前缀：用例据此判定「闸门确实在判」，而不是静默放行。 */
 const FACT_GATE_MARK = /fact-gate/u;

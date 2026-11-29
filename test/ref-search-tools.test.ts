@@ -32,14 +32,14 @@ import type { RefSearchPolicy } from "../lib/ref-search-policy.ts";
 // 的 `brand` 标记都在夹具里补一次）；fx 前缀避开与 makeEvents() 交出的局部 `call` 遮蔽。
 import { call as fxCall, result as fxResult } from "./fixtures/events.ts";
 // 事件类型与生产代码（host.ts）同源：官方判别联合由 shared 具名 re-export。
-import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/lib/tool-events";
+import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/tool";
 
 // ── 轻量宿主替身（同 test/host-tier-settings.test.ts 契约）────────────────────
 interface MockCtx {
   tools: {
     guard: (fn: (exec: Record<string, unknown>) => string | undefined) => () => void;
   };
-  /** 0.1.7 的 settings 面：拦截半只调 describe()（locale 偏好读取接口）。 */
+  /** 当前宿主的 settings 面：拦截半只调 describe()（locale 偏好读取接口）。 */
   settings: {
     describe: () => { ns: string; value: unknown; revision: number }[];
   };
@@ -95,7 +95,7 @@ const applyPlugin = (ctx: MockCtx): void => {
 };
 
 /**
- * 把值写成**不合 Config 型**的形状（0.1.7 里 schema 会先拒这些值，所以正常通道写不进来；
+ * 把值写成**不合 Config 型**的形状（严格 schema 会先拒这些值，所以正常通道写不进来；
  *  这里要证的仍是"运行路径自己收敛"）。经 Object.assign 走 unknown 通道：用例照旧断言，
  *  但不靠 `as never` 把 Config 的类型关掉。
  */
@@ -192,7 +192,7 @@ describe("引用取证的可计入检索工具名单与判据规则", () => {
     it("默认名单：BUILTIN_BASE 等于内置单源常量（防三处漂移）", () => {
       const ctx = createMockCtx();
       applyPlugin(ctx);
-      // 0.1.7 没有 register 的 base：底座就是拦截半读不到设置值时回落的 BUILTIN_BASE，
+      // 当前宿主没有 register 的 base：底座就是拦截半读不到设置值时回落的 BUILTIN_BASE，
       // 它与 ConfigSchema 的 .default(...) 同源（lib/settings-schema.ts）。
       assert.deepEqual(BUILTIN_BASE.refSearchTools, [...DEFAULT_REF_SEARCH_TOOLS]);
       assert.deepEqual(BUILTIN_BASE.refSearchStrictTools, [...DEFAULT_REF_SEARCH_STRICT_TOOLS]);

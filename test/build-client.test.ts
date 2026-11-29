@@ -63,16 +63,16 @@ function settingsEntryId(): string {
 
 await declareClientFreshness(import.meta.url);
 await declareSchemaCoverage(import.meta.url, {
-  // 预检开关（`preflightEnabled`，Phase 2）本轮只落设置面与拦截半：卡片控件要同时改 client
-  // 产物、`src/ui-messages.ts` 的两语文案与卡片用例，而规格把卡片入口划在范围外。
-  // 它并非"无处可关"——`- id: danger-guard-settings` 那一行的 `config.preflightEnabled`
-  // 与设置命名空间都直接生效（它就是 schema 字段，越界校验走同一份）。故这里按
-  // "确无 UI 入口" 显式豁免，而不是在 client 源码里挂一个不渲染的假绑定。
+  // 预检开关（`preflightEnabled`）刻意没有卡片控件：卡片的字段清单不含它，宿主的自动
+  // 生成分页也被设置条目以 auto: false 关掉。它并非"无处可关"——`- id:
+  // danger-guard-settings` 那一行的 `config.preflightEnabled` 与设置命名空间都直接生效
+  // （它就是 schema 字段，越界校验走同一份）。故这里按"确无 UI 入口"显式豁免，
+  // 而不是在 client 源码里挂一个不渲染的假绑定。
   allowUnbound: [
     {
       field: "preflightEnabled",
       reason:
-        "设计上的永久选择：preflightEnabled 是 .volatile()，设置条目以 auto: false 注册表单，改它只能走设置行的 config: 块",
+        "设计上的永久选择：卡片不渲染这一项，设置条目也以 auto: false 注册表单，改它只能走设置行的 config: 块",
     },
   ],
 });
@@ -96,7 +96,7 @@ describe("danger-guard client 构建", () => {
     assert.ok(text.includes("factGateEnabled"), "事实门开关字段");
   });
 
-  it("卡片 props 契约正确：读 useCard，不读会崩的 props.hooks（v7 修复）", async () => {
+  it("卡片 props 契约正确：读 useCard，不读会崩的 props.hooks", async () => {
     const text = await clientBundleText();
     // 框架 InjectFace/PropsHooks（client-runner）：注入 { hooks: { card } } → prop useCard
     assert.ok(text.includes("useCard"), "必须用 useCard 读快照");
@@ -121,12 +121,12 @@ describe("danger-guard client 构建", () => {
     );
   });
 
-  it("产物入口只列 0.1.7 仍在的服务（configForms 取代已移除的 settingsScope）", async () => {
+  it("产物入口只列当前宿主仍在的服务（configForms 取代已移除的 settingsScope）", async () => {
     const text = await clientBundleText();
-    // inject 清单是装配契约，产物里必须原样可查：`settingsScope` 在 installed 0.1.7 全树
+    // inject 清单是装配契约，产物里必须原样可查：`settingsScope` 在当前宿主全树
     // 零命中，只要它回到清单里，整条 client 入口就挂不上（症状 = 设置卡静默消失）。
     // 替代入口 = configForms（installed dsh-client-ui-settings/lib/types/client/
-    // config-form.d.ts:94-98 的 Context 增强 + :142 的 get<T>(entryId): ConfigForm<T>）。
+    // config-form.d.ts 的 Context 增强 + 同文件的 get<T>(entryId): ConfigForm<T>）。
     // 三项、顺序、闭合全钉死（不放宽为包含判定）：变量名会被 mangle，故判据钉数组项本身。
     assert.match(text, INJECT_LIST, "入口 inject 清单必须是 slots / configForms / locale 三项");
     assert.ok(!text.includes("settingsScope"), "不得再向宿主索要已移除的 settingsScope 服务");
@@ -142,7 +142,7 @@ describe("danger-guard client 构建", () => {
     assert.deepEqual(
       [...new Set(idsInBundle)],
       [settingsEntryId()],
-      "product 里每一处 configForms.get 的实参都必须是设置条目 id",
+      "产物里每一处 configForms.get 的实参都必须是设置条目 id",
     );
     // 表单是 provider 持有的共享对象，消费契约 ConfigForm 里没有 dispose
     //（installed config-form-types.d.ts 的 ConfigForm）：slot disposer 只注销登记。

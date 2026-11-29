@@ -10,6 +10,10 @@
 // 唯一付得起的解析），两形在本模块的 `resolvedFormsOf` 里合成清单交给判定——
 // **并列，从不互相替换**，所以官方那一形缺席或陈旧只会少拦不会多放。
 import path from "node:path";
+import {
+  isAncestorDirOf as isAncestorPathOf,
+  isPathInside,
+} from "@jayyuen66/dsh-plugin-shared/tool";
 
 import type { FsTarget } from "@deepseek-ai/dsh-fs";
 
@@ -158,18 +162,17 @@ export function resolvedFormsOf(
   return Object.fromEntries(entries);
 }
 
-/** `path` 是否就是 `root` 或落在它之下（照官方 `workspace-changes/src/paths.ts` 的 `isInside`）。
+/** `path` 是否就是 `root` 或落在它之下（判据本体已收进 shared `lib/path-scope`）。
  *
- * 为什么不拼前缀再 `startsWith`：那要自己判"末尾有没有分隔符"，而分隔符在 Windows 上是
- * `\\\\`、混形还合法——每漏一种写法就多一条永远不成立的判据。`path.relative` 由平台实现同时解决
- * 分隔符与 `..` 归一：结果是空串（同一路径）或以 `..` 开头（在外面）都不是"在内部"。
+ * 这里保留旧的二元签名与宿主 `path` 缺省：本模块的消费方（host 的判定链）不注入平台实现，
+ * 而它跑在宿主平台上，`path` 正是那一份。四个边界（等值、`..cache`、跨盘符绝对 rel、
+ * 空 rel）由 shared 的同一条不变式固定，本文件不再写第二份。
  *
- * ⚠ 判"是否上跳出根"必须比**路径组件边界**，不能只看 `rel.startsWith("..")`：
- * `relative()` 对根内名为 `..cache` 的目录返回 `..cache`，那个前缀判断会把它误判成
- * "跑到根外面" —— 方向是**放行**（"沙箱盖不住"为真 ⇒ 灾难删除让路给同样管不了它的沙箱）。 */
+ * @param root      绝对目录。
+ * @param candidate 待判的绝对路径。
+ * @returns 自身与所有后代为 true。 */
 export function isInside(root: string, candidate: string): boolean {
-  const rel = path.relative(root, candidate);
-  return rel === "" || (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
+  return isPathInside(root, candidate, path);
 }
 
 /** `candidate` 是否为 `target` 的**祖先目录**（目标自身不算）。
@@ -178,4 +181,4 @@ export function isInside(root: string, candidate: string): boolean {
  *  起点原样递给模型（`assembleGaps` 的 `ctx.searchPath`）。两处一旦不同源，就会出现
  *  「门禁教模型去搜的位置，门禁自己又不认」——模型怎么照做都攒不满凭证。 */
 export const isAncestorDirOf = (candidate: string, target: string): boolean =>
-  candidate !== target && isInside(candidate, target);
+  isAncestorPathOf(candidate, target, path);

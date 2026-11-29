@@ -1,4 +1,4 @@
-// test/client-freshness.ts —— 产物一致性指纹门禁（8 包共用，TDD）。
+// test/client-freshness.ts —— 产物一致性指纹门禁（各消费者包共用，TDD）。
 //
 // 背景：src/client-entry.ts 改后忘跑 node build-client.mjs，浏览器一直加载旧
 // client.js——本会话已两次踩坑（rescue 403 修复没进产物；ctx-observe 字段补齐
@@ -9,8 +9,8 @@
 // 用法（各包 test/build-client.test.ts 顶部引入后调用）：
 //   declareClientFreshness(import.meta.url)   // 自动定位 ../client.js 与 ../build-client.mjs
 //
-// 注意：buildClient() 必须是确定性构建（同输入同输出）。当前 8 包的
-// build-client.mjs 均不含时间戳/随机数（rollup 无 banner hash 变量），
+// 注意：buildClient() 必须是确定性构建（同输入同输出）。各消费者包的
+// build-client.mjs 均不含时间戳/随机数（rolldown 无 banner hash 变量），
 // 逐字节相等成立；若未来构建引入非确定性，改为规范哈希比较并在
 // build-client.mjs 里输出 canonical 形态。
 

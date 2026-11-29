@@ -14,12 +14,9 @@
 
 import { asLedger, LEDGER_KEY, toolLedgerProjection } from "./tool-ledger.ts";
 // 双协议的判别件（ProjectionHandle / isDisposer / isProjectionHandle 与先 handle 后
-// disposer 的判序）由 shared `./lib/session-projection` 收编——两仓的这三段 md5 一致。
+// disposer 的判序）由 shared 的 `session-projection` 模块（现经 `./tool` 导出）收编——两仓的这三段 md5 一致。
 // 挂载主体的失败策略（本包 fail-open，session-rescue fail-fast）是真实分叉，留在本文件。
-import {
-  isDisposer,
-  isProjectionHandle,
-} from "@jayyuen66/dsh-plugin-shared/lib/session-projection";
+import { isDisposer, isProjectionHandle } from "@jayyuen66/dsh-plugin-shared/tool";
 
 /**
  * `ctx.sessionProjections` 的本包读取接口。`stateOf` 的第一参按 `unknown` 收（官方钉名义类

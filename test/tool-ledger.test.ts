@@ -9,8 +9,7 @@
 
 import { beforeEach, describe, it } from "vitest";
 import assert from "node:assert/strict";
-import { scanToolEvents } from "@jayyuen66/dsh-plugin-shared/lib/tool-events";
-import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/lib/tool-events";
+import { scanToolEvents, type SessionEvent } from "@jayyuen66/dsh-plugin-shared/tool";
 import {
   LEDGER_KEY,
   asLedger,
@@ -284,7 +283,7 @@ describe("投影台账 ≡ scanToolEvents", () => {
     // 这条**走 assertSameLedger**：shared 在读侧滤掉缺 name 的调用，本表写侧过同一道判据，
     // 两边都滤 ⇒ 折叠台账与全量扫描在这一类坏事件上仍然逐字同值（这才是要钉的不变式：
     // 判定侧不必区分两条读法）。0.1.2 之前 shared 不过滤、两侧会差两行，那时只能钉
-    // 「折叠台账逐字相同」；现在依赖锁到 ^0.1.4，真降版到 0.1.1 会让这条直接红。
+    // 「折叠台账逐字相同」；shared 下限已钉在带这份过滤的版本上，装到更旧的版本时这条会直接红。
     // assertSameLedger 内的 `assert.ok` 已经钉住"完整折叠不该作废"——缺 name 的行若把
     // 整份台账判成作废，就是写侧 name 判据失守。
     const usable = assertSameLedger();
@@ -293,8 +292,9 @@ describe("投影台账 ≡ scanToolEvents", () => {
     assert.deepEqual(usable.calls, [
       { name: "read", callId: "c9", arguments: {}, badArguments: true, seq: 4 },
     ]);
-    // 缺 message 的 result 仍是一行"成功"，callId 为 null（配对键不可信）。
-    assert.deepEqual(usable.results, [{ callId: null, isError: false, seq: 5 }]);
+    // 缺 message 的 result 现在整条不出行：没有配对键的结算无法归属，留成 null/成功行
+    // 会被下游当成“已结算”（shared 读侧已改为丢弃；本表写侧也不写坏行）。
+    assert.deepEqual(usable.results, []);
     // 被滤掉的事件照样占事件位：length 走的是 logSeq 基准，不能因为不出行就少走一位——
     // 否则宿主的"日志有没有长过台账"判断会整体偏移一位。
     assert.equal(usable.length, 6, "滤掉出行 ≠ 滤掉事件位");
@@ -320,7 +320,8 @@ describe("投影台账 ≡ scanToolEvents", () => {
       },
     ]);
     assert.equal(callsOf(ledger)[0]?.callId, undefined, "读回侧交回 undefined 而不是 null/空串");
-    assert.deepEqual(ledger.results, [{ callId: null, isError: false, seq: 1 }]);
+    // 结算的 source 没有 callId：没有配对键，整条不出行（不能写 null 冒充“已结算”）。
+    assert.deepEqual(ledger.results, []);
   });
 
   it("长日志（1000 次读 + 结算）逐项同解", () => {
@@ -425,6 +426,16 @@ describe("stateOf 回填与单元形状", () => {
     assert.ok(restored !== undefined, "状态里没有 undefined 键可被 stringify 丢掉");
     assert.deepEqual(callsOf(restored), callsOf(state));
     assert.deepEqual(resultsOf(restored), resultsOf(state));
+  });
+
+  it("旧缓存的 result callId:null 在读侧丢弃（新行不再写 null，旧坏行也不能交给判定）", () => {
+    const legacy: ToolLedger = {
+      calls: [],
+      results: [resultRowAt(0)],
+      length: 1,
+      dropped: false,
+    };
+    assert.deepEqual(resultsOf(legacy), []);
   });
 
   it("callId 为 null 的行经 JSON 往返仍是 null（哨兵位不会在 stringify 时整枚消失）", () => {

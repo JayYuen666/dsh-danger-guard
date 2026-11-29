@@ -3,7 +3,7 @@
 // 从 host.ts 抽出：`apply_patch` 是多目标补丁，目标解析与逐目标规则已经自成一体；
 // 把它们和 `riskFactsOf`/`tierOf` 放在同一处，host 只保留调用与判定接线。
 
-import { applyPatchTargetsOf } from "@jayyuen66/dsh-plugin-shared/lib/tool-events";
+import { applyPatchTargetsOf } from "@jayyuen66/dsh-plugin-shared/tool";
 import { editTargetPath } from "./danger-rules.ts";
 import { isApplyPatchToolName } from "./tool-names.ts";
 

@@ -1,7 +1,7 @@
-// bash 判定与密钥检查判定的属性测试：单测（test/danger-rules.test.ts，394 例）钉的是想到的
+// bash 判定与密钥检查判定的属性测试：单测（test/danger-rules.test.ts）钉的是想到的
 // 命令形状，这一层用 fast-check 扫任意文本与变体变换。变体性质的期望值全部来自
-// /tmp 探针实测（本包五条真实存在的规则在 sudo/env/time、bash -c 包裹、&& 后缀、
-// 空白填充四种变换下判定不消失），不从实现派生。
+// /tmp 探针实测（本包五条真实存在的规则在 sudo/env/time/nohup 前缀、bash -c 包裹、
+// && 后缀、空白填充四种变换下判定不消失），不从实现派生。
 import { describe, it } from "vitest";
 import assert from "node:assert/strict";
 import fc from "fast-check";

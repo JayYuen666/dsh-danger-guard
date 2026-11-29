@@ -14,7 +14,7 @@ import { format } from "node:util";
 import { LOG_TEMPLATES } from "./log-templates.ts";
 
 /** 包名派生标签前缀：`@scope/dsh-<name>` → `[<name>]`。
- *  硬编码会在包改名或把本文件复制到别的包时让 `ours`/`strangers` 同时为空，账本静默失效。 */
+ *  硬编码在包改名或本文件被复制到别的包后，会把本包日志全数判成别家——检查仍会报红，但指向的成因不再是真实的那个。 */
 const PKG_PREFIX = ((): string => {
   const pkg = createRequire(import.meta.url)("../package.json") as { name?: unknown };
   const name = typeof pkg.name === "string" ? pkg.name.split("/").pop() : undefined;

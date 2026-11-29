@@ -7,8 +7,8 @@
 // 本模块采用它的一半（量证据），不采用另一半（自定义 UI 面板）—— 面板归宿主，
 // 我们只把事实写进审批请求的文案里。
 //
-// ⚠ 这次改动**破了本包一条既有不变式**：原先「判定链没有任何 fs 写入、网络请求或子进程
-// 调用」。现在判定链里多了**只读预演**这一趟子进程。边界钉死在下面四条：
+// ⚠ 判定链的既有不变式「没有任何 fs 写入、网络请求或子进程调用」在这里刻意放宽了一格：
+// 判定链里唯一的子进程是**只读预演**这一趟。边界钉死在下面四条：
 //   1. 只在 **`ask` 档**跑（`deny` 档不跑：那时结论已定，量它不是用户要看的东西）；
 //   2. 只在 **`ctx.shell` 在位**时跑（没装执行器的 profile 退化成盲问，不静默换命令）；
 //   3. 预演命令是**写死的常量**，**不插值任何模型输入** —— 插值模型给的路径就是拿命令
@@ -26,8 +26,7 @@
 import { once } from "node:events";
 import path from "node:path";
 
-import { resolveLocale } from "@jayyuen66/dsh-plugin-shared/lib/locale";
-import { isRecord } from "@jayyuen66/dsh-plugin-shared/lib/record";
+import { resolveLocale, isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
 
 import { lexTokens, splitTopLevel } from "./command-segments.ts";
 
@@ -482,7 +481,7 @@ export async function measureBlastOf(
  * **每一门语言**（用户侧）。
  *
  * 只接 `reason` 是不够的 —— 审批弹窗优先显示 `displayReason`，那样用户看不到证据，
- * 这次改动就白做了。逐语言接也**不是**洁癖：`displayReasonOf` 是按 `Locale` 泛化的，
+ * 量证据这件事就白做了。逐语言接也**不是**洁癖：`displayReasonOf` 是按 `Locale` 泛化的，
  * 写死 `{en, zh}` 会让宿主新增的语言静默拿不到这段。预演文案本身也按每门语言现渲染，
  * 不能把宿主当次语言的那一份原样贴到其他语言上。
  */

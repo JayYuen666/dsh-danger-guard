@@ -23,7 +23,8 @@ export interface EffectiveDispositionInput {
   readonly facts: PolicyFacts;
   readonly session: unknown;
   readonly cwd: OsPath | undefined;
-  /** 这次调用是否真的在宿主文件沙箱之下（MCP 与显式升权为 false）。
+  /** 这次调用是否真的在宿主文件沙箱之下（MCP、更宽的显式升权、更弱/完全权限下的等值重复
+   *  为 false；判据本体见 lib/shell-face.ts）。
    *  缺席按 true：既有调用点与既有测试的语义不变。 */
   readonly sandbox?: boolean;
   readonly shellRaw: () => unknown;
@@ -111,7 +112,8 @@ export function effectiveDispositionOf(input: EffectiveDispositionInput): Effect
   };
   const coveredFactsOf = (key: BashDenialKey, fix: Fix | undefined): PolicyFacts => {
     // `nestedShellUnconfirmed` 在工作区档的 allow 依赖一个前提：宿主沙箱仍会拦住
-    // 写入（见 lib/mode-policy.ts 的 BASE 注释）。MCP shell 与显式升权没有这层沙箱，
+    // 写入（见 lib/mode-policy.ts 的 BASE 注释）。MCP shell 与不在常驻沙箱里的显式升权
+    // （更宽请求，以及宿主按 effectiveMode 执行的更弱/完全权限等值）没有这层沙箱，
     // 继续沿用 allow 就等于把“看不见要执行什么”静默放行。把这一键切到 unknown 档
     // （ask / 问不了时 deny），而不是只对 rmrf 做特判。完全权限档不切：它的 allow 来自
     // 用户已选择“不要拦”，不是来自沙箱前提。

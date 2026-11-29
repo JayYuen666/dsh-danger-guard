@@ -1,15 +1,15 @@
 // 设置界面的单一来源：条目 schema + 内置默认底座 + 命名空间常量 + 值快照。
 //
-// 为什么单独成文件（而不是留在 host.ts）：0.1.7 的 bulkhead 把「设置界面」与「拦截」拆成
+// 为什么单独成文件（而不是留在 host.ts）：bulkhead 把「设置界面」与「拦截」拆成
 // 两个 profile 条目（见 README「两个条目」与 cordis.patch.yml）。cordis 在 **apply 之前**
-// 校验条目自己的 Config（vendor/cordis/src/fiber.ts:50 `resolveConfig`、:641-664 `_reload`），
+// 校验条目自己的 Config（vendor/cordis 的 fiber 装配路径：resolveConfig 与 _reload），
 // 越界值会让**该条目**FAILED。拦截半因此不能再挂 Config——它挂的就是这份严格 schema，
 // 一行笔误就能让整道安全闸门下线。schema 归设置条目（settings-host.ts）持有，
 // 两个产物各自内联本文件（仓内唯一来源，产物各一份），谁也不 import 谁。
 //
-// ⚠ 依赖必须是宿主 fork `@deepseek-ai/schemastery`（quality-gate / ctx-observe 同款）：
-//   1) 只有 fork 有原生 `.volatile()`（vendor/schemastery/src/index.ts:480-482 即
-//      `extra('volatile', true)`，宿主投影只认这个键：packages/settings/settings/src/schema.ts:37-47）；
+// ⚠ 依赖必须是宿主 fork `@deepseek-ai/schemastery`（quality-gate 同款）：
+//   1) 只有 fork 有原生 `.volatile()`（vendor/schemastery 的 `extra('volatile', true)`，
+//      宿主投影只认这个键：packages/settings/settings 的 schema 投影）；
 //   2) 公共 schemastery@3.18 与 fork 都往全局 `Schemastery` 命名空间里塞声明，混用时
 //      `Schema.boolean()` 的返回类型是 fork 的三元 `Schema<S, T, Mode>`，喂不进公共包的
 //      二元 `Schema<S, T>`（实测 TS2379 成片）。所以这里只用 fork，不留手写 meta 的中间层。
@@ -23,12 +23,12 @@ import {
 // 检索取证默认名单：与指令文案兜底、client hint 兜底共用同一份（见 BUILTIN_BASE）。
 import { DEFAULT_REF_SEARCH_STRICT_TOOLS, DEFAULT_REF_SEARCH_TOOLS } from "./ref-search-policy.ts";
 
-/** 设置命名空间 == 持有本 schema 的那个 profile 条目 id。0.1.7 起没有 register：
+/** 设置命名空间 == 持有本 schema 的那个 profile 条目 id。当前宿主没有 register：
  *  宿主从条目导出的 `Config` 隐式注册，命名直接取 `entry.options.id`
- *  （packages/settings/settings/src/index.ts:315 与 :326），写入侧也按同一个
- *  `options.id === ns` 找回条目（:382，找不到即抛 `No configurable plugin entry`）。
- *  卡片侧读/写用的是 `ctx.configForms.get(条目 id)`（见 src/client-entry.ts）——
- *  0.1.6 那套 `settingsScope.bind({ namespace })` 已随宿主移除，别再照这里写回去。 */
+ *  （packages/settings/settings 的 `settings` 服务），写入侧也按同一个
+ *  `options.id === ns` 找回条目。卡片侧读/写用的是 `ctx.configForms.get(条目 id)`
+ *  （见 src/client-entry.ts）——早期那套 `settingsScope.bind({ namespace })` 已随宿主移除，
+ *  别再照这里写回去。 */
 export const SETTINGS_NS = "danger-guard-settings";
 
 /** 设置条目向拦截半暴露值的服务名（`ctx.provide` / `ctx.get` 的官方可选读法：
@@ -36,9 +36,9 @@ export const SETTINGS_NS = "danger-guard-settings";
  *  刻意不叫 danger-guard：名字要说明它是**值取值接口**，不是闸门本身。 */
 export const SETTINGS_READER = "dangerGuardSettings";
 
-/** 内置默认底座：0.1.6 交给 `settings.register(ns, schema, { base })` 的那一份，
- *  0.1.7 逐字段落成下面 ConfigSchema 的 `.default(...)`（数组默认值必须是完整清单：
- *  数组整体替换、不做增量合并，settings/index.ts:175-185）。唯一来源留在本处，
+/** 内置默认底座：旧版交给 `settings.register(ns, schema, { base })` 的那一份，
+ *  现在逐字段落成下面 ConfigSchema 的 `.default(...)`（数组默认值必须是完整清单：
+ *  数组整体替换、不做增量合并，settings 服务的写入路径如此）。唯一来源留在本处，
  *  schema 与降级读取（numOf/strArray）都引用它，防两处漂移。
  *  ⚠ 设置条目 FAILED / 不在组合里时，拦截半就落回这份——它必须永远是"闸门开着"那一组值。
  *  整体与其数组都冻结：host 的降级路径把这份实例**直接**交给下游当判定配置，任何一处
@@ -106,9 +106,9 @@ export interface Config {
 }
 
 /** 设置条目 apply 收到的值：全字段 volatile ⇒ 宿主一律以 `Volatile<T>` 引用交付
- *  （vendor/cosmokit/src/volatile.ts，fork 的 resolve 见 vendor/schemastery/src/index.ts:521-526）。
+ *  （vendor/cosmokit 的 volatile 实现，fork 的 resolve 见 vendor/schemastery）。
  *  引用即"现读"：设置卡改完，下一次 `.get()` 就是新值，不需要重载插件。
- *  官方同型声明见 packages/core/agent-default-model/src/index.ts:24-31。
+ *  官方同型声明见 packages/core/agent-default-model 的配置声明。
  *  字段清单**从 Config 派生**（映射类型）而不是自己抄一遍：新增设置字段时只改 Config 与
  *  schema 两处，引用面自动跟上——五份清单（Config/ConfigRefs/BUILTIN_BASE/ConfigSchema/
  *  snapshot）里能少抄一份就少抄一份。 */
@@ -117,7 +117,7 @@ export type ConfigRefs = { [Field in keyof Config]: Volatile<Config[Field]> };
 /** 把值（引用）落成一次判定用的 plain Config：下游判定链因此一行不改、也不持有宿主引用。
  *  官方同款读法见 quality-gate/host.ts 的 `settingsOf(config)`（逐字段 `.get()`）。
  *  数组字段一律 `[...]` 复制：`Volatile<T>.get()` 对对象返回 `VolatileSnapshot<T>`
- *  （@deepseek-ai/cosmokit 的 volatile.d.ts:3-9 ⇒ `readonly string[]`），而消费侧要的是
+ *  （@deepseek-ai/cosmokit 的 `volatile` 声明 ⇒ `readonly string[]`），而消费侧要的是
  *  可变 `string[]`；复制顺带保证"每次调用现取"的快照不被下游就地改写。 */
 export function snapshot(config: ConfigRefs): Config {
   return {
@@ -140,14 +140,15 @@ export function snapshot(config: ConfigRefs): Config {
 
 /** 设置条目的 Config schema（= 设置命名空间的表单投影 + 行 config 的校验条件）。
  *  约束一项不减：`maxDenies` 的 1..5、`smallEditChars ≥ 1`、`bigEditChars ≥ 2`
- *  既是行 config 的条件，也是宿主写回前的校验条件（settings/index.ts:399-409
- *  validatePaths → 完整 Config 校验；写回另有 config-editor 的 `resolveConfig` 一遍）。
+ *  既是行 config 的条件，也是宿主写回前的校验条件（settings 的 validatePaths → 完整 Config 校验；
+ *  写回另有 config-editor 的 `resolveConfig` 一遍）。
  *  ⚠ 这份严格 schema 现在**只**挂在设置条目上：它校验失败只可能让设置面下线，
  *  拦危险命令的是另一个条目（host.ts），那条路上没有任何用户可编辑的 Config。 */
 export const ConfigSchema = Schema.object({
   enabled: Schema.boolean().default(BUILTIN_BASE.enabled).volatile(),
   factGateEnabled: Schema.boolean().default(BUILTIN_BASE.factGateEnabled).volatile(),
-  // 预检独立开关（默认开）：与上面那枚同形——卡片/行 config 都能关，关掉只少 A 面这块附加上下文。
+  // 预检独立开关（默认开）：卡片不渲染这一项（settings 条目以 auto:false 注册表单），
+  // 只能走设置行的 config；关掉只少 A 面这块附加上下文。
   preflightEnabled: Schema.boolean().default(BUILTIN_BASE.preflightEnabled).volatile(),
   judgeStats: Schema.boolean().default(BUILTIN_BASE.judgeStats).volatile(),
   maxDenies: Schema.natural().min(1).max(5).default(BUILTIN_BASE.maxDenies).volatile(),
@@ -157,7 +158,7 @@ export const ConfigSchema = Schema.object({
   extraTestDirs: Schema.array(String)
     .default([...BUILTIN_BASE.extraTestDirs])
     .volatile(),
-  // v6 词表可配置化：用户可扩充危险词表（默认空 = 只用内置词表）。
+  // 用户可扩充长驻命令头词表（默认空 = 只用内置词表）。
   extraDevServerWords: Schema.array(String)
     .default([...BUILTIN_BASE.extraDevServerWords])
     .volatile(),

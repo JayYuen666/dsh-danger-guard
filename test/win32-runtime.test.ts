@@ -40,7 +40,7 @@ vi.mock("node:os", async (importOriginal) => {
   // 的 `node:os` 桩（那里也是就地定义 homedir/platform）。
   // oxlint-disable-next-line unicorn/consistent-function-scoping
   const homedir = (): string => String.raw`C:\Users\tester`;
-  // ⚠ 本文件现有四条用例只读到 `homedir()`：`os.platform()` 的唯一入口是 lib/danger-rules.ts 的
+  // ⚠ 本文件的用例只读到 `homedir()`：`os.platform()` 的唯一入口是 lib/danger-rules.ts 的
   // `isWindowsHost()`，而那走在 bash 判据路径上，本层没有触达。留这一枚替身是为了模块替换的完整性
   // （漏掉它，将来任何一条用例读到平台就会拿到宿主的真实值而让结论随机器变），不是它此刻被断言过。
   // oxlint-disable-next-line unicorn/consistent-function-scoping

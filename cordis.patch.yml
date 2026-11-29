@@ -3,21 +3,21 @@
 #   1) git 钩子绕过（--no-verify / core.hooksPath）拦截；
 #   2) rm -rf 灾难目标（~ / / .. $HOME）拦截，项目内相对路径放行；
 #   3) 下载即执行（curl|sh / sh <(curl)）拦截，先下载审计后执行；
-#   4) 长驻 dev server（vite/cargo watch/npm run dev*）拦截——防挂死会话；
+#   4) 长驻 dev server（vite/cargo watch/npm run dev*）——机制出自 ECC；宿主的作业面与超时已管住长驻命令，现只记统计命中、四档全放行；
 #   5) 密钥/凭据路径编辑拦截（.ssh/id_rsa/*.pem/*.keystore）；
 #   6) gateguard 事实门：每文件首次编辑强制取证（列 import 者/受影响公共接口/
 #      引用用户指令），ECC A/B 实测 +2.25 分的机制；**只**豁免文档扩展名
 #      （md/markdown/rst/adoc），test/ 目录不豁免。
 # 全部挂 ctx.tools.guard（同步谓词，拒绝=模型收到 Error: <指令> 的可行动反馈）。
-# 设置卡：enabled + factGateEnabled 双开关。
+# 设置卡：除 preflightEnabled 外的 volatile 字段（开关、配额、严格模式、大小阈值、检索工具名单与各扩展词表）。
 #
 # 组合包层（bundle 化）：本文件由 package.json 的 dsh.bundle.patch
-# 指向，随 `dsh plugin --profile web add/remove ./plugins/danger-guard` 维护。
+# 指向，随 `dsh plugin --profile web add/remove @jayyuen66/dsh-danger-guard` 维护。
 # 行按裸包名引用本包（client-modules 只扫描裸包名条目的 dsh.client 声明）。
 # 注意 pnpm ≥12.3.0：12.0.0 的 add 本地目录有 #14437 bug。
 #
-# 两行 bulkhead（隔舱）+ 一行 shared 供应：0.1.7 的 cordis 在 apply **之前**按条目自己的 Config 校验
-# 配置（vendor/cordis/src/fiber.ts:50、:641-664），越界值即让该条目 FAILED。
+# 两行 bulkhead（隔舱）+ 一行 shared 供应：当前 cordis 在 apply **之前**按条目自己的 Config 校验
+# 配置（fiber 装配路径），越界值即让该条目 FAILED。
 #   · danger-guard           —— 拦截半，**没有 Config**：用户配置怎么写都杀不掉闸门。
 #   · danger-guard-settings  —— 设置半，持有那份严格 schema（= 设置卡的命名空间）。
 # 设置半 FAILED 时拦截半读不到它的投影，回落内置默认底座并告警（host.ts settingsConfig）。

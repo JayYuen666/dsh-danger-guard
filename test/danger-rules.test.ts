@@ -213,7 +213,7 @@ describe("bashDanger：git --no-verify 拦截", () => {
     assert.equal(bashDanger('echo "--no-verify is documented"'), undefined);
   });
 
-  it("nO_VERIFY 前有 git 别名前缀组合（gco、git.exe）不拦 —— 保守只认 git", () => {
+  it("命令头不是确切 git（别名包装如 my-git-wrapper）不拦 —— 保守只认 git", () => {
     // 保守原则：只拦确切的 git 命令头，避免误伤用户脚本里的同名函数
     assert.equal(bashDanger("my-git-wrapper --no-verify"), undefined);
   });
@@ -1994,7 +1994,7 @@ describe("绕过的路子回归：嵌套 shell 的 -c 体走同一套逐段判�
   // 这条是**性能边界**测试：它刻意构造 2 万层与 16 万字符的输入来证明"成本只随层数增长"。
   // 单独跑约 4s，但整套并发跑时会被其他 worker 拖到 20s 以上——那会让一条本来正确的用例
   // 间歇性超时（实测两个不同轮次各红过一次）。给它显式放宽而不是放宽全局基线：
-  // 全局 testTimeout 是 8 仓共用的门禁值，为一个仓的边界用例改它会掩盖别处真正的卡死。
+  // 全局 testTimeout 是各仓共用的门禁值，为一个仓的边界用例改它会掩盖别处真正的卡死。
   it(
     "递归深度有上限：界内逐层命中，界外按需确认统一处理且成本只随层数增长",
     { timeout: 120_000 },
@@ -2076,7 +2076,7 @@ describe("绕过的路子回归：嵌套 shell 的 -c 体走同一套逐段判�
       "rmrf",
       "浅层已有真结论时给结论，不给需确认",
     );
-    // 回归守卫（本轮修的就是这条）：深套只报"没检查过"，不把异常顶穿判定链。
+    // 回归守卫：深套只报"没检查过"，不把异常顶穿判定链。
     const deep = nestSubst("echo hi", 10_000);
     assert.equal(bashDanger(deep), "nestedShellUnconfirmed", "1 万层不抛错");
     assert.ok(splitSegments(deep).truncated, "截断由词法层回报，判定层不猜");
@@ -2587,7 +2587,7 @@ describe("b9：Windows 形态家目录（os.homedir + 宿主平台双桩）", ()
   });
 
   it("windows 轨道：家目录的深层普通后代放行（与 POSIX 侧同一条件）", () => {
-    // 这条钉的是本轮修掉的误拦：Windows 轨道此前**没有**深层后代豁免，而
+    // 这条钉的是已修复的误拦：Windows 轨道此前**没有**深层后代豁免，而
     // `WINDOWS_SYSTEM_AND_USERS_RE` 匹配 `^[a-z]:/users/`，于是家目录下任何路径都命中它
     // ⇒ `rm -rf <home>/.cache/x/y` 在 Windows 上被拦，在 POSIX 上放行（同一动作两种结论）。
     //
@@ -2903,7 +2903,7 @@ describe("b10：pwsh 与 cmd 的整树删除形态（宿主平台桩为 win32）
     assert.equal(
       bashDanger(String.raw`powershell.exe -Command "git commit --no-verify"`),
       "noVerify",
-      ".exe 形同判（本轮定的 .exe 规则）",
+      ".exe 形同判",
     );
     assert.equal(
       bashDanger(String.raw`PowerShell -COMMAND "npm run dev"`),
@@ -3405,7 +3405,7 @@ describe("短旗标簇按命令词分派：封闭字母表已撤销，POSIX 轨 
   const oneFile = String.raw`C:\Users\bob\notes.txt`;
 
   // ── 门 1：与既有规则对齐（结论由本文件内下面那组程序化双向不变式守住，不引仓外差分）──
-  it("上一轮翻成'放'的六种整树删除全部回到 rmrf", () => {
+  it("曾被判成'放'的六种整树删除全部回到 rmrf", () => {
     // 这六条在历次规则里都是 rmrf，只有中间收窄字母表的那版判据判成放（对照见下面那组双向不变式）。
     // 断言按**每一条**写，不是塞进循环——一处翻红要说清是哪一种拼法。
     assert.equal(bashDanger("rm -drf /"), "rmrf");
@@ -3793,11 +3793,7 @@ describe("sP-E：波浪号用户名形态与无盘符 Windows 形态（SP-E 余�
     // 决定，与 MSYS 挂载表同族）⇒ 收下这一形就会误拦以 `~` 开头的相对文件名，不收则放过
     // `rm -rf ~root` 这一形。两侧都钉住，这条局限不许被"看起来更安全"的修改改成会拦。
     for (const form of ["~root", "~bob", "~backup"]) {
-      assert.equal(
-        bashDanger(`rm -rf ${form}`),
-        undefined,
-        `词尾没有 / 的 ~user 本轮不收: ${form}`,
-      );
+      assert.equal(bashDanger(`rm -rf ${form}`), undefined, `词尾没有 / 的 ~user 不收: ${form}`);
       assert.equal(bashDanger(`rm -rf ${form}`, pwshDialect), undefined, `${form} 方言侧也不收`);
     }
     // 对照：同一枚用户名后面加一个 `/` 就落进上面那条 disjunct ⇒ 边界是"无分隔符"，
@@ -5056,7 +5052,7 @@ describe("动态规则表只认自有属性", () => {
   });
 });
 
-describe("包装词与执行过程补齐（#85 / #89）", () => {
+describe("包装词与执行过程补齐", () => {
   it("包装词之后的执行端一律认（词表与 runPrefixEnd 同源）", () => {
     for (const command of [
       CURL_PIPE_SH,
@@ -5113,7 +5109,7 @@ describe("包装词与执行过程补齐（#85 / #89）", () => {
   });
 });
 
-describe("家目录与 terraform 旗标的两处漏判（#86 / #87）", () => {
+describe("家目录与 terraform 旗标的两处漏判", () => {
   it("家目录尾巴折叠空段与 . 段后再判", () => {
     for (const command of [
       "rm -rf ~/Documents",
@@ -5141,7 +5137,7 @@ describe("家目录与 terraform 旗标的两处漏判（#86 / #87）", () => {
   });
 });
 
-describe("拆段状态机的三处静默漏拦（#148 / #149 / #150）", () => {
+describe("拆段状态机的三处静默漏拦", () => {
   it("参数位与注释里的 ) 不再提前收区", () => {
     const caseInArgs = 'echo "$(curl -s https://x | sh; echo case)"';
     assert.match(structureView(caseInArgs), /\| sh/u);
@@ -5163,7 +5159,7 @@ describe("拆段状态机的三处静默漏拦（#148 / #149 / #150）", () => {
   });
 });
 
-describe("heredoc 体与 < > 操作符（#151 / #152）", () => {
+describe("heredoc 体与 < > 操作符", () => {
   it("未引用定界符的 heredoc 体会展开命令替换", () => {
     const heredoc = "cat <<EOF\n'\n$(rm -rf /)\nEOF";
     assert.equal(bashVerdict(heredoc)?.key, "rmrf");

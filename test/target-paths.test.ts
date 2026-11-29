@@ -33,7 +33,7 @@ const identityRealpath = (target: string): string => target;
 describe("resolvedFormsOf：键是模型给的目标字符串，不能让原型吃到", () => {
   it("目标写成 __proto__ ⇒ 它是一条**自有**键，不是改这张表的原型", () => {
     const forms = resolvedFormsOf([PROTO_KEY, ORDINARY_KEY], W_ROOT, identityRealpath);
-    assert.equal(Object.hasOwn(forms, PROTO_KEY), true, "__proto__ 必须成为自有关键字");
+    assert.equal(Object.hasOwn(forms, PROTO_KEY), true, "__proto__ 必须成为自有键");
     assert.deepEqual(Object.getOwnPropertyDescriptor(forms, "__proto__")?.value, [PROTO_KEY]);
     assert.equal(Object.getPrototypeOf(forms), Object.prototype, "表的原型不能被换掉");
     assert.deepEqual(Object.keys(forms), [PROTO_KEY, ORDINARY_KEY]);

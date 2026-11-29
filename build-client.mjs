@@ -2,14 +2,17 @@
 // @ts-check
 /// <reference types="node" />
 // 构建 client.js：rolldown 把 src/client-entry.ts + lib/fact-gate.ts 打包为 CJS
-// （react / zod 精确外置），再包进 window.__ModuleLoader__.load({ id, factory }) 这层 UMD 外壳。
+// （react 家族与 shared 客户端行逐字外置，zod 按包名边界外置），再包进
+// window.__ModuleLoader__.load({ id, factory }) 这层宿主模块表包装——不是 UMD：
+// 加载器只按 id 收 factory，不向全局导出任何东西。
 // id 取 package.json 的 name，与 dsh.client 模块表键一致。
-// 编排（外置判据、store 路径折叠、外壳 拼装）统一实现在 @jayyuen66/dsh-plugin-shared/
-// lib/build-client；本文件只声明入口、生成头与本仓的 minify 取舍（装载器只 import()
-// 文本，注释与空白是真实装载成本；minify 下 region 标记不再出现，折叠是空操作但保留）。
+// 编排（外置判据、store 路径折叠、包装层拼装）统一实现在 @jayyuen66/dsh-plugin-shared/
+// lib/build-client；本文件只声明入口、外置清单、生成头与本仓的 minify 取舍（加载器按
+// URL 取整份文本，注释与空白是真实装载成本；minify 下 region 标记不再出现，折叠是空操作但保留）。
 // 运行：node build-client.mjs（或 npm run build:client）。buildClient() 供测试导入。
 import path from "node:path";
 import { rolldown } from "rolldown";
+import { parseAst } from "rolldown/parseAst";
 import {
   buildClientBundle,
   clientExternalPredicate,
@@ -35,11 +38,20 @@ export const isExternalModule = clientExternalPredicate(CLIENT_EXTERNALS);
 
 const root = import.meta.dirname;
 
+/**
+ * 注入给 build-client 的解析器：产物里的 require 调用判据读 AST，不再扫文本。
+ * @param {string} code
+ * @param {string} id
+ * @returns {unknown}
+ */
+const parseClientBody = (code, id) => parseAst(code, { lang: "js" }, id);
+
 /** 生成 client.js 的完整文本（含 ModuleLoader 外壳）。 */
 export async function buildClient() {
   return buildClientBundle({
     root,
     rolldown,
+    parseAst: parseClientBody,
     externals: CLIENT_EXTERNALS,
     minify: true,
     header:

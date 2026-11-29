@@ -23,7 +23,7 @@ interface VolatileRef {
 
 /** 由活值表造引用面：字段清单**从 BUILTIN_BASE 反推**，不在此手写名单。
  *  ⚠ 这里要的是 `ConfigRefs`（引用面），写成 `Config` 就是"apply 收到 plain 值"那个
- *  迁移期踩过的形状错——snapshot() 会当场炸在 `.get is not a function`。 */
+ *  迁移期踩过的形状错——snapshot() 会炸在 `.get is not a function`。 */
 function refsFrom(live: Record<string, unknown>): ConfigRefs {
   const refs: Record<string, VolatileRef> = {};
   for (const key of Object.keys(BUILTIN_BASE)) {
@@ -272,7 +272,7 @@ describe("danger-guard 设置条目（settings-host.ts）", () => {
   });
 });
 
-describe("设置条目 apply 时就点名非法密钥模式（#22）", () => {
+describe("设置条目 apply 时就点名非法密钥模式", () => {
   it("坏模式在装配这一刻出声，合法的那条不被牵连", () => {
     const { ctx } = createSettingsCtx();
     const live = { ...BUILTIN_BASE, extraSecretPatterns: ["[unclosed", "^ok-secret$"] };
