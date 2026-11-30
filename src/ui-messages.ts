@@ -8,7 +8,7 @@
 // 插值不放进字典正文之外的部分（官方字典是扁平字符串表）：带变量的整行由调用点用本表的
 // `{tools}`/`{chars}` 占位 + 官方 Translate 的 params 填（占位符集合两语一致由测试比对）。
 // host 半回给模型的拒绝理由是另一份字典（lib/messages.ts）——那边没有官方 i18n 面。
-import type { TranslateNS as OfficialTranslateNS } from "@deepseek-ai/dsh-client-ui-slots";
+import type { TranslateNS as OfficialTranslateNS } from "@deepseek-ai/dsh-client-ui-slots/client";
 import type { MessagesCatalog } from "@jayyuen66/dsh-plugin-shared/client";
 
 /** 本包设置卡产出的全部界面文案。 */
@@ -118,7 +118,7 @@ export interface UiMessages {
 
 /**
  * 本包的文案命名空间 merge 进官方的 `LocaleNamespaceMap`（installed
- * `dsh-client-ui-slots/lib/types/index.d.ts`「Dictionary owners extend via declaration
+ * `dsh-client-ui-slots/lib/types/client/index.d.ts`「Dictionary owners extend via declaration
  * merging (exactly like SlotMap)」）。这不是可选的美化：不 merge 时
  * `ctx.locale.bind(NS)` 只能落到官方那条**未类型化**重载（installed
  * `dsh-client-locale/lib/types/client/index.d.ts`），返回 `Translate<string>`，而卡片
@@ -141,7 +141,7 @@ export interface UiMessages {
  * 隐式索引签名，实测 `Index signature for type 'string' is missing in type 'UiMessages'`
  * 只出现在往扁平那条上塞的时候）。于是「少一门语言」「多一个键」都在编译期红。
  */
-declare module "@deepseek-ai/dsh-client-ui-slots" {
+declare module "@deepseek-ai/dsh-client-ui-slots/client" {
   interface LocaleNamespaceMap {
     /** 本包设置卡的全部界面文案键（= client-entry.ts 的 `NS`）。 */
     "danger-guard": keyof UiMessages;
@@ -161,7 +161,7 @@ export type LocaleNs = typeof LOCALE_NS_KEY;
 
 /**
  * 卡片取文案的函数形状：官方 `TranslateNS<N>`（installed `dsh-client-ui-slots/lib/types/
- * index.d.ts` `= Translate<LocaleKeysOf<N>>`，而 `Translate<K> = (key: K, params?) =>
+ * client/index.d.ts` `= Translate<LocaleKeysOf<N>>`，而 `Translate<K> = (key: K, params?) =>
  * string`，同文件）——键集就是上面 merge 的 `keyof UiMessages`（外加官方 `common`
  * 命名空间的共享词表，`LocaleKeysOf` 的查找链在 miss 之后会 consult 它），函数类型完全归
  * 官方，本地不再声明。

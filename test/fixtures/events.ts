@@ -40,7 +40,7 @@ import type { SessionSeq } from "@deepseek-ai/dsh-session";
 //
 // 所以本文件把 shared 声明的**同一批载荷类型**再增强一次（借 shared 已导出的那两个 interface，
 // 不重写字段），本地这份增强与本地解析到的 `dsh-session` 天然同身份。字段仍只有一处真源；
-// 若宿主改了字段形状，shared 的 `test/tool-events-host-parity.ts` 与本仓 typecheck 会一起红。
+// 若宿主改了字段形状，shared 的 `test/tool-events-ptc-keys.ts` 与本仓 typecheck 会一起红。
 declare module "@deepseek-ai/dsh-session/types" {
   interface SessionEventMap {
     "tool/ptc-dispatch-start": PtcDispatchStartEventData;

@@ -1,205 +1,72 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="720" viewBox="0 0 1180 720" role="img" aria-labelledby="title desc" font-family="Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
-  <title id="title">dsh-danger-guard 能力地图</title>
-  <desc id="desc">六类功能面：命令安全、文件安全、首次编辑证据、权限与审批、可观测性、集成入口。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1180" height="720" viewBox="0 0 1180 720" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="dsh-title" aria-describedby="dsh-desc" xml:lang="zh-CN" class="dsh-guard" font-family="Inter, 'Segoe UI', 'Noto Sans CJK SC', 'Source Han Sans SC', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="13" fill="#f2f5fb">
+  <title id="dsh-title">DSH 插件 · 下发前守卫：一道墙，隔开模型与危险后果</title>
+  <desc id="dsh-desc">工具调用进入下发前守卫，权限预设参与安全判定，输出放行、询问或拒绝三种结论。</desc>
   <defs>
-    <linearGradient id="bgLight" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#eef4ff"/>
-      <stop offset="0.55" stop-color="#f8fafc"/>
-      <stop offset="1" stop-color="#eef2f7"/>
-    </linearGradient>
-    <linearGradient id="bgDark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#070b16"/>
-      <stop offset="0.55" stop-color="#0b1220"/>
-      <stop offset="1" stop-color="#111827"/>
-    </linearGradient>
-    <radialGradient id="glow">
-      <stop offset="0" stop-color="#658eff" stop-opacity=".22"/>
-      <stop offset="1" stop-color="#658eff" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="glowViolet">
-      <stop offset="0" stop-color="#8b5cf6" stop-opacity=".16"/>
-      <stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="iconLight" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#eef4ff"/>
-      <stop offset="1" stop-color="#e0e7ff"/>
-    </linearGradient>
-    <linearGradient id="iconDark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#172554"/>
-      <stop offset="1" stop-color="#1e1b4b"/>
-    </linearGradient>
-    <linearGradient id="tagLight" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#eef4ff"/>
-      <stop offset="1" stop-color="#e0e7ff"/>
-    </linearGradient>
-    <linearGradient id="tagDark" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#172554"/>
-      <stop offset="1" stop-color="#1e1b4b"/>
-    </linearGradient>
-    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#94a3b8" stroke-opacity=".12" stroke-width="1"/>
-    </pattern>
-    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
-      <feDropShadow dx="0" dy="12" stdDeviation="18" flood-color="#0f172a" flood-opacity=".09"/>
-    </filter>
-    <symbol id="i-shield" viewBox="0 0 24 24">
-      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-      <path d="m9 12 2 2 4-4"/>
-    </symbol>
-    <symbol id="i-terminal" viewBox="0 0 24 24">
-      <rect x="3" y="4" width="18" height="16" rx="3"/>
-      <path d="m7 9 3 3-3 3M13 15h4"/>
-    </symbol>
-    <symbol id="i-file" viewBox="0 0 24 24">
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-      <path d="M14 2v6h6M8 13h8M8 17h6"/>
-    </symbol>
-    <symbol id="i-search" viewBox="0 0 24 24">
-      <circle cx="11" cy="11" r="7"/>
-      <path d="m20 20-4-4"/>
-    </symbol>
-    <symbol id="i-sliders" viewBox="0 0 24 24">
-      <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>
-    </symbol>
-    <symbol id="i-chart" viewBox="0 0 24 24">
-      <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>
-    </symbol>
-    <symbol id="i-plug" viewBox="0 0 24 24">
-      <path d="M8 3v5M16 3v5M6 8h12v3a6 6 0 0 1-12 0V8zM12 17v4"/>
-    </symbol>
-    <symbol id="i-lock" viewBox="0 0 24 24">
-      <rect x="4" y="10" width="16" height="11" rx="2"/>
-      <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>
-    </symbol>
+    <linearGradient id="dsh-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0" stop-color="#120c0e"/><stop offset="1" stop-color="#0b0910"/></linearGradient>
+    <linearGradient id="dsh-band" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0" stop-color="#f25a5a"/><stop offset=".5" stop-color="#f7ad31"/><stop offset="1" stop-color="#f25a5a"/></linearGradient>
+    <radialGradient id="dsh-red-glow"><stop offset="0" stop-color="#f25a5a" stop-opacity=".18"/><stop offset="1" stop-color="#f25a5a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="dsh-gold-glow"><stop offset="0" stop-color="#f7ad31" stop-opacity=".10"/><stop offset="1" stop-color="#f7ad31" stop-opacity="0"/></radialGradient>
+    <pattern id="dsh-grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M0.5 34V0.5H34" fill="none" stroke="#ffffff" stroke-opacity=".05" stroke-width="1"/></pattern>
+    <marker id="dsh-arrow" viewBox="0 0 8 8" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#f25a5a" fill-opacity=".85"/></marker>
+    <!-- 实际使用的图标 -->
+    <symbol id="dsh-shield" viewBox="0 0 24 24"><path d="M12 2c2.5 2 5.5 3 8 3v8c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V5c2.5 0 5.5-1 8-3Z M12 8v4M12 16h.01"/></symbol>
+    <symbol id="dsh-terminal" viewBox="0 0 24 24"><path d="M4 5l6 6-6 6M12 19h8"/></symbol>
+    <symbol id="dsh-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z M14 2v6h6"/></symbol>
+    <symbol id="dsh-file-search" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z M14 2v6h6M13.3 15.8l1.7 1.7"/><circle cx="11.5" cy="14" r="2.5"/></symbol>
+    <symbol id="dsh-key" viewBox="0 0 24 24"><circle cx="8" cy="16" r="5"/><path d="M11.5 12.5L20 4M17 7l3 3M20 4l2 2"/></symbol>
+    <symbol id="dsh-sliders" viewBox="0 0 24 24"><path d="M4 3v5m0 4v9M12 3v9m0 4v5M20 3v3m0 4v11M1 10h6M9 14h6M17 8h6"/></symbol>
+    <symbol id="dsh-eye" viewBox="0 0 24 24"><path d="M2 12c2.8-5 6.1-7 10-7s7.2 2 10 7c-2.8 5-6.1 7-10 7s-7.2-2-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="dsh-plug" viewBox="0 0 24 24"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></symbol>
+    <symbol id="dsh-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+    <symbol id="dsh-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></symbol>
+    <symbol id="dsh-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <!-- 可复用卡片底板 -->
+    <g id="dsh-source-frame"><rect width="196" height="66" rx="12" fill="#ffffff" fill-opacity=".035" stroke="#ffffff" stroke-opacity=".09"/><rect x="12" y="15" width="36" height="36" rx="10" fill="#f25a5a" fill-opacity=".12" stroke="#f25a5a" stroke-opacity=".30"/></g>
+    <g id="dsh-row-frame"><rect width="464" height="61" rx="12" fill="#ffffff" fill-opacity=".035" stroke="#ffffff" stroke-opacity=".09"/><rect x="6" y="8" width="3" height="45" rx="1.5" fill="#f25a5a" fill-opacity=".80"/><rect x="16" y="12.5" width="36" height="36" rx="10" fill="#f25a5a" fill-opacity=".12" stroke="#f25a5a" stroke-opacity=".30"/></g>
   </defs>
   <style>
-    :root {
-      --text: #0f172a;
-      --muted: #64748b;
-      --panel: #ffffff;
-      --panel-soft: #f8fafc;
-      --border: #dbe3ee;
-      --accent: #4f6fd8;
-      --accent-soft: #eef4ff;
-      --green: #15803d;
-      --green-soft: #ecfdf5;
-      --amber: #a16207;
-      --amber-soft: #fffbeb;
-      --red: #b91c1c;
-      --red-soft: #fef2f2;
-    }
-    .bg { fill: url(#bgLight); }
-    .title { fill: var(--text); font-size: 30px; font-weight: 720; letter-spacing: -.6px; }
-    .subtitle { fill: var(--muted); font-size: 15px; }
-    .eyebrow { fill: var(--accent); font-size: 12px; font-weight: 750; letter-spacing: 1.6px; }
-    .panel { fill: var(--panel); stroke: var(--border); stroke-width: 1.2; filter: url(#shadow); }
-    .panel-soft { fill: var(--panel-soft); stroke: var(--border); stroke-width: 1.2; }
-    .card-title { fill: var(--text); font-size: 20px; font-weight: 720; }
-    .body { fill: var(--text); font-size: 14px; font-weight: 550; }
-    .muted { fill: var(--muted); font-size: 13px; }
-    .number { fill: var(--accent); font-size: 12px; font-weight: 800; letter-spacing: 1.2px; }
-    .icon-box { fill: url(#iconLight); }
-    .icon { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-    .tag { fill: url(#tagLight); }
-    .tag-text { fill: var(--accent); font-size: 11.5px; font-weight: 700; }
-    .privacy { fill: var(--panel); stroke: var(--border); stroke-width: 1.2; }
-    @media (prefers-color-scheme: dark) {
-      .bg { fill: url(#bgDark); }
-      .icon-box { fill: url(#iconDark); }
-      .tag { fill: url(#tagDark); }
-      :root {
-        --text: #f8fafc;
-        --muted: #94a3b8;
-        --panel: #111827;
-        --panel-soft: #0d1424;
-        --border: #29364f;
-        --accent: #93b4ff;
-        --accent-soft: #172554;
-        --green: #86efac;
-        --green-soft: #10291e;
-        --amber: #fcd34d;
-        --amber-soft: #2b2411;
-        --red: #fca5a5;
-        --red-soft: #2d1719;
-      }
-    }
+    .dsh-guard .dsh-panel { fill:#ffffff; fill-opacity:.045; stroke:#ffffff; stroke-opacity:.12; stroke-width:1; }
+    .dsh-guard .dsh-soft { fill:#ffffff; fill-opacity:.035; stroke:#ffffff; stroke-opacity:.09; stroke-width:1; }
+    .dsh-guard .dsh-label { fill:#ff8585; font-size:12px; font-weight:700; } .dsh-guard .dsh-head { font-size:16px; font-weight:700; }
+    .dsh-guard .dsh-muted { fill:#b4bfd1; } .dsh-guard .dsh-copy { fill:#d4dce9; font-size:12.5px; }
+    .dsh-guard .dsh-mono { font-family:SFMono-Regular,Menlo,Consolas,'Liberation Mono','Noto Sans CJK SC','PingFang SC','Microsoft YaHei',monospace; }
+    .dsh-guard .dsh-icon { fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
   </style>
-
-  <rect width="1180" height="720" class="bg"/>
-  <rect width="1180" height="720" fill="url(#grid)"/>
-  <circle cx="1080" cy="40" r="250" fill="url(#glow)"/>
-  <circle cx="80" cy="700" r="240" fill="url(#glowViolet)"/>
-
-  <rect x="48" y="34" width="66" height="66" rx="18" class="panel"/>
-  <use href="#i-shield" x="69" y="55" width="24" height="24" class="icon"/>
-  <text x="136" y="61" class="eyebrow">DSH 插件 · 能力地图</text>
-  <text x="136" y="91" class="title">danger-guard 覆盖哪些功能</text>
-  <text x="136" y="118" class="subtitle">六类功能面，共用一道下发前守卫。具体规则写法仍以 README 为准。</text>
-  <text x="1080" y="72" text-anchor="end" class="eyebrow">6 类功能面</text>
-
-  <rect x="48" y="150" width="332" height="220" rx="20" class="panel"/>
-  <rect x="70" y="172" width="44" height="44" rx="13" class="icon-box"/>
-  <use href="#i-terminal" x="81" y="183" width="22" height="22" class="icon"/>
-  <text x="128" y="200" class="card-title">命令安全</text>
-  <text x="72" y="242" class="body">git 钩子 · git / GitHub 破坏</text>
-  <text x="72" y="268" class="body">灾难删除 · 下载即执行</text>
-  <text x="72" y="294" class="body">长驻服务 · 基础设施 / 迁移 · 不明代码</text>
-  <rect x="72" y="324" width="174" height="26" rx="13" class="tag"/>
-  <text x="159" y="342" text-anchor="middle" class="tag-text">按预设询问或拒绝</text>
-
-  <rect x="424" y="150" width="332" height="220" rx="20" class="panel"/>
-  <rect x="446" y="172" width="44" height="44" rx="13" class="icon-box"/>
-  <use href="#i-file" x="457" y="183" width="22" height="22" class="icon"/>
-  <text x="504" y="200" class="card-title">文件安全</text>
-  <text x="448" y="242" class="body">密钥路径编辑 / 读取 / 删除</text>
-  <text x="448" y="268" class="body">无法判定的目标按拒绝处理</text>
-  <text x="448" y="294" class="body">apply_patch 逐目标 · 128 目标上限</text>
-  <rect x="448" y="324" width="132" height="26" rx="13" class="tag"/>
-  <text x="514" y="342" text-anchor="middle" class="tag-text">下发前检查</text>
-
-  <rect x="800" y="150" width="332" height="220" rx="20" class="panel"/>
-  <rect x="822" y="172" width="44" height="44" rx="13" class="icon-box"/>
-  <use href="#i-search" x="833" y="183" width="22" height="22" class="icon"/>
-  <text x="880" y="200" class="card-title">首次编辑证据</text>
-  <text x="824" y="242" class="body">成功读取 + 引用证据</text>
-  <text x="824" y="268" class="body">预检 + 按风险补层探查</text>
-  <text x="824" y="294" class="body">严格模式 · maxDenies 配额</text>
-  <rect x="824" y="324" width="164" height="26" rx="13" class="tag"/>
-  <text x="906" y="342" text-anchor="middle" class="tag-text">读取永不被豁免</text>
-
-  <rect x="48" y="392" width="332" height="220" rx="20" class="panel"/>
-  <rect x="70" y="414" width="44" height="44" rx="13" class="icon-box"/>
-  <use href="#i-sliders" x="81" y="425" width="22" height="22" class="icon"/>
-  <text x="128" y="442" class="card-title">权限与审批</text>
-  <text x="72" y="484" class="body">四种预设 · rmrf 沙箱让位</text>
-  <text x="72" y="510" class="body">无法询问时，ask 折为 deny</text>
-  <text x="72" y="536" class="body">ask 命中时做爆炸半径预演</text>
-  <rect x="72" y="566" width="156" height="26" rx="13" class="tag"/>
-  <text x="150" y="584" text-anchor="middle" class="tag-text">走宿主审批流</text>
-
-  <rect x="424" y="392" width="332" height="220" rx="20" class="panel"/>
-  <rect x="446" y="414" width="44" height="44" rx="13" class="icon-box"/>
-  <use href="#i-chart" x="457" y="425" width="22" height="22" class="icon"/>
-  <text x="504" y="442" class="card-title">可观测性</text>
-  <text x="448" y="484" class="body">判定、耗时与输入规模统计</text>
-  <text x="448" y="510" class="body">judge-cost 采样</text>
-  <text x="448" y="536" class="body">lesson-loop 上报 / pass + 去重</text>
-  <rect x="448" y="566" width="152" height="26" rx="13" class="tag"/>
-  <text x="524" y="584" text-anchor="middle" class="tag-text">进程内存</text>
-
-  <rect x="800" y="392" width="332" height="220" rx="20" class="panel"/>
-  <rect x="822" y="414" width="44" height="44" rx="13" class="icon-box"/>
-  <use href="#i-plug" x="833" y="425" width="22" height="22" class="icon"/>
-  <text x="880" y="442" class="card-title">集成入口</text>
-  <text x="824" y="484" class="body">bash / pwsh + terminal_send</text>
-  <text x="824" y="510" class="body">MCP 命令与编辑工具</text>
-  <text x="824" y="536" class="body">设置卡 + Remote 统计</text>
-  <rect x="824" y="566" width="172" height="26" rx="13" class="tag"/>
-  <text x="910" y="584" text-anchor="middle" class="tag-text">无插件 HTTP 路由</text>
-
-  <rect x="48" y="636" width="1084" height="60" rx="18" class="privacy"/>
-  <circle cx="80" cy="666" r="18" class="icon-box"/>
-  <use href="#i-lock" x="69" y="655" width="22" height="22" class="icon"/>
-  <text x="116" y="660" class="card-title">隐私边界</text>
-  <text x="116" y="682" class="muted">台账只留在进程内存；唯一子进程是固定只读命令，judge-cost 可关闭。</text>
+  <!-- 背景与页首 -->
+  <rect width="1180" height="720" fill="url(#dsh-bg)"/><circle cx="1015" cy="0" r="330" fill="url(#dsh-red-glow)"/><circle cx="0" cy="720" r="300" fill="url(#dsh-gold-glow)"/><rect width="1180" height="720" fill="url(#dsh-grid)"/><rect width="1180" height="3" fill="url(#dsh-band)" opacity=".8"/>
+  <text x="56" y="48" class="dsh-label">DSH 插件 · 下发前守卫</text>
+  <text x="56" y="86" font-size="31" font-weight="700">一道墙，隔开模型与危险后果</text>
+  <text x="56" y="120" font-size="15" class="dsh-muted">六类能力围绕工具调用的下发前守卫，权限预设参与最终判定。</text>
+  <rect x="930" y="43" width="126" height="34" rx="17" fill="#f25a5a" fill-opacity=".10" stroke="#f25a5a" stroke-opacity=".40"/><circle cx="946" cy="60" r="3.5" fill="#f25a5a"/><text x="958" y="64.5" font-size="12.5" font-weight="700" fill="#ff8585">23 条规则键</text>
+  <rect x="1072" y="34" width="52" height="52" rx="16" fill="#f25a5a" fill-opacity=".12" stroke="#f25a5a" stroke-opacity=".30"/><use href="#dsh-shield" xlink:href="#dsh-shield" x="1086" y="48" width="24" height="24" class="dsh-icon" stroke="#ff8585"/>
+  <!-- 三列外框与连接线 -->
+  <rect x="56" y="150" width="236" height="478" rx="18" class="dsh-panel"/><rect x="322" y="150" width="488" height="478" rx="18" class="dsh-panel"/><rect x="840" y="150" width="284" height="478" rx="18" class="dsh-panel"/>
+  <g fill="none" stroke="#f25a5a" stroke-opacity=".85" stroke-width="1.7"><path d="M296 389H318" marker-end="url(#dsh-arrow)"/><path d="M814 389H836" marker-end="url(#dsh-arrow)"/></g>
+  <!-- 左列：工具调用来源 -->
+  <rect x="76" y="162" width="36" height="36" rx="10" fill="#f25a5a" fill-opacity=".12" stroke="#f25a5a" stroke-opacity=".30"/><use href="#dsh-terminal" xlink:href="#dsh-terminal" x="84" y="170" width="20" height="20" class="dsh-icon" stroke="#ff8585"/><text x="124" y="186" class="dsh-head">工具调用</text><text x="76" y="223" class="dsh-label">来源</text>
+  <g transform="translate(76 236)"><use href="#dsh-source-frame" xlink:href="#dsh-source-frame"/><use href="#dsh-terminal" xlink:href="#dsh-terminal" x="20" y="23" width="20" height="20" class="dsh-icon" stroke="#ff8585"/><text x="62" y="28" font-size="13.5" class="dsh-mono" fill="#ff8585">bash / pwsh</text><text x="62" y="48" font-size="12.5" class="dsh-muted">命令文本</text></g>
+  <g transform="translate(76 312)"><use href="#dsh-source-frame" xlink:href="#dsh-source-frame"/><use href="#dsh-file" xlink:href="#dsh-file" x="20" y="23" width="20" height="20" class="dsh-icon" stroke="#ff8585"/><text x="62" y="28" font-size="13.5" class="dsh-mono" fill="#ff8585">edit / write</text><text x="62" y="48" font-size="12.5" class="dsh-muted">文件目标</text></g>
+  <g transform="translate(76 388)"><use href="#dsh-source-frame" xlink:href="#dsh-source-frame"/><use href="#dsh-plug" xlink:href="#dsh-plug" x="20" y="23" width="20" height="20" class="dsh-icon" stroke="#ff8585"/><text x="62" y="28" font-size="13.5" class="dsh-mono" fill="#ff8585">MCP 工具</text><text x="62" y="48" font-size="12.5" class="dsh-muted">命令与编辑面</text></g>
+  <rect x="76" y="470" width="196" height="138" rx="12" class="dsh-soft"/><text x="88" y="494" class="dsh-label">补充检查范围</text><text x="88" y="518" class="dsh-copy"><tspan class="dsh-mono">terminal_send</tspan> 的 <tspan class="dsh-mono">text</tspan><tspan x="88" y="536">并入命令面；</tspan><tspan x="88" y="562" class="dsh-mono">apply_patch</tspan><tspan x="88" y="580">逐操作检查。</tspan></text>
+  <!-- 中列：六类守卫能力 -->
+  <text x="340" y="186" class="dsh-head">守卫墙</text><text x="792" y="185" font-size="12" text-anchor="end" class="dsh-muted">6 类能力</text>
+  <g transform="translate(334 200)"><use href="#dsh-row-frame" xlink:href="#dsh-row-frame"/><use href="#dsh-terminal" xlink:href="#dsh-terminal" x="24" y="20.5" width="20" height="20" class="dsh-icon" stroke="#ff8585"/><text x="64" y="24" class="dsh-head">命令安全</text><text x="64" y="45" class="dsh-copy">钩子绕过 · rm -rf · 下载即执行<tspan x="264" y="45">git 与基础设施破坏族</tspan></text></g>
+  <g transform="translate(334 271)"><use href="#dsh-row-frame" xlink:href="#dsh-row-frame"/><use href="#dsh-key" xlink:href="#dsh-key" x="24" y="20.5" width="20" height="20" class="dsh-icon" stroke="#ff8585"/><text x="64" y="24" class="dsh-head">密钥路径</text><text x="64" y="45" class="dsh-copy">写面无条件硬拒<tspan x="264" y="45">读取面按档位表</tspan></text></g>
+  <g transform="translate(334 342)"><use href="#dsh-row-frame" xlink:href="#dsh-row-frame"/><use href="#dsh-file-search" xlink:href="#dsh-file-search" x="24" y="20.5" width="20" height="20" class="dsh-icon" stroke="#ff8585"/><text x="64" y="24" class="dsh-head">首次编辑事实门</text><text x="64" y="45" class="dsh-copy">成功的读取才进台账<tspan x="264" y="45">read → refs → 分层探查</tspan></text></g>
+  <g transform="translate(334 413)"><use href="#dsh-row-frame" xlink:href="#dsh-row-frame"/><use href="#dsh-sliders" xlink:href="#dsh-sliders" x="24" y="20.5" width="20" height="20" class="dsh-icon" stroke="#ff8585"/><text x="64" y="24" class="dsh-head">权限预设联动</text><text x="64" y="45" class="dsh-copy">四档 × 全部规则键<tspan x="264" y="45">无法询问时 ask 转 deny</tspan></text></g>
+  <g transform="translate(334 484)"><use href="#dsh-row-frame" xlink:href="#dsh-row-frame"/><use href="#dsh-eye" xlink:href="#dsh-eye" x="24" y="20.5" width="20" height="20" class="dsh-icon" stroke="#ff8585"/><text x="64" y="24" class="dsh-head">审计与可观测性</text><text x="64" y="45" class="dsh-copy">判定统计按需拉取<tspan x="264" y="45">judge-cost 采样可关</tspan></text></g>
+  <g transform="translate(334 555)"><use href="#dsh-row-frame" xlink:href="#dsh-row-frame"/><use href="#dsh-plug" xlink:href="#dsh-plug" x="24" y="20.5" width="20" height="20" class="dsh-icon" stroke="#ff8585"/><text x="64" y="24" class="dsh-head">集成入口</text><text x="64" y="45" class="dsh-copy">设置卡 + Remote 统计<tspan x="264" y="45">无 HTTP · 无 CLI · 无工具</tspan></text></g>
+  <!-- 右列：判定结论及权限预设 -->
+  <text x="860" y="186" class="dsh-head">结论</text>
+  <g transform="translate(856 198)"><rect width="252" height="50" rx="12" fill="#4ed17e" fill-opacity=".12" stroke="#4ed17e" stroke-opacity=".35"/><use href="#dsh-check" xlink:href="#dsh-check" x="18" y="15" width="20" height="20" class="dsh-icon" stroke="#4ed17e"/><text x="52" y="21" class="dsh-head" fill="#4ed17e">放行</text><text x="52" y="41" font-size="12.5" class="dsh-muted">正常执行</text></g>
+  <g transform="translate(856 256)"><rect width="252" height="50" rx="12" fill="#f7ad31" fill-opacity=".12" stroke="#f7ad31" stroke-opacity=".38"/><use href="#dsh-help" xlink:href="#dsh-help" x="18" y="15" width="20" height="20" class="dsh-icon" stroke="#f7ad31"/><text x="52" y="21" class="dsh-head" fill="#f7ad31">询问</text><text x="52" y="41" font-size="12.5" class="dsh-muted">走宿主审批</text></g>
+  <g transform="translate(856 314)"><rect width="252" height="50" rx="12" fill="#f25a5a" fill-opacity=".12" stroke="#f25a5a" stroke-opacity=".38"/><use href="#dsh-x" xlink:href="#dsh-x" x="18" y="15" width="20" height="20" class="dsh-icon" stroke="#ff8585"/><text x="52" y="21" class="dsh-head" fill="#ff8585">拒绝</text><text x="52" y="41" font-size="12.5" class="dsh-muted">理由 + 出路</text></g>
+  <path d="M856 376H1108" fill="none" stroke="#ffffff" stroke-opacity=".12"/><text x="860" y="392" class="dsh-label">权限预设 · 判定条件</text>
+  <g transform="translate(856 402)"><rect width="252" height="40" rx="10" class="dsh-soft"/><text x="16" y="16" font-size="12.6" class="dsh-mono" fill="#ff8585">read-only</text><text x="16" y="32" font-size="12" class="dsh-muted">严格</text></g>
+  <g transform="translate(856 448)"><rect width="252" height="40" rx="10" class="dsh-soft"/><text x="16" y="16" font-size="12.6" class="dsh-mono" fill="#ff8585">workspace-write</text><text x="16" y="32" font-size="12" class="dsh-muted">均衡</text></g>
+  <g transform="translate(856 494)"><rect width="252" height="40" rx="10" class="dsh-soft"/><text x="16" y="16" font-size="12.6" class="dsh-mono" fill="#ff8585">danger-full-access</text><text x="16" y="32" font-size="12" class="dsh-muted">只留三条硬拦</text></g>
+  <g transform="translate(856 540)"><rect width="252" height="40" rx="10" class="dsh-soft"/><text x="16" y="16" font-size="12.6" class="dsh-mono" fill="#ff8585">unknown</text><text x="16" y="32" font-size="12" class="dsh-muted">保守</text></g>
+  <text x="982" y="600" font-size="11.8" text-anchor="middle" class="dsh-muted">rmrf 向沙箱让路<tspan x="982" y="615">唯一被覆盖的规则。</tspan></text>
+  <!-- 底部隐私边界 -->
+  <rect x="56" y="644" width="1068" height="52" rx="14" class="dsh-soft"/><rect x="64" y="653" width="3" height="34" rx="1.5" fill="url(#dsh-band)"/><text x="80" y="675" font-size="13.5" fill="#d4dce9"><tspan font-weight="700" fill="#ff8585">隐私边界：</tspan>不写盘、不联网；唯一子进程是 ask 命中时的只读爆炸半径预演，全部记忆随宿主退出消失。</text>
 </svg>

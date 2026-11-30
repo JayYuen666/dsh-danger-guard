@@ -1,3 +1,19 @@
+## 0.1.24
+
+检索工具的在位探测改读根注册表的 `get` + `getAll`：PTC 根只枚举 `run_code`，程序绑定不在那份枚举里，因此单条 `run_code` 或枚举能力缺失/抛错时一律按 unknown 放行；`refSearchTools` 的名单与由其派生的 `criteria` 不再按根枚举过滤，避免把 PTC 里真实存在的检索绑定从拒绝理由与引用取证中一起丢掉。Native 根仍按 `get(name)` 判在不在。
+
+client 的槽位与字典类型改从 `@deepseek-ai/dsh-client-ui-slots/client` 子路径导入，`SlotMap` / `LocaleNamespaceMap` 的 declaration merge 同步迁到该子路径；统计块的私有样式已由 shared 客户端行随 card-ui v2 注册，移除本地 `ensureCardUiCss` 注入，避免同一份样式被第二遍写入。
+
+README、DETAIL 与整套海报重做：新增 `integration-surface` 与 `settings-card` 两张图，`capability-map`、`guard-flow`、`fact-gate-tiers` 按当前规则面重绘；`test/docs-assets.test.ts` 加入尺寸（1180 宽、高度随内容、与 viewBox 同源且不低于 720）、可访问名称/描述解析与逐项变异负例，详情页图片顺序与 alt 文本一并钉住。
+
+工具链：`react` / `react-dom` 从普通 devDependencies 移到 optional peer，devDependencies 改用 `catalog:` 取版本；宿主依赖仍停在 `0.2.3-alpha.3` 线。
+
+### Tests
+
+- `test/tool-names.test.ts` 与 `test/ref-search-tools.test.ts` 覆盖 PTC 单 `run_code`、`getAll` 缺席/抛错、Native 根过滤三种分支，以及 `criteria` 不因根枚举缺席而丢项。
+- `test/host.test.ts` / `test/client-card.test.ts` 随 `/client` 子路径与移除 `ensureCardUiCss` 更新导入与样式计数断言。
+- 新增 `test/docs-assets.test.ts`：详情页图片顺序/alt、SVG 尺寸与 viewBox 同源、`role` / `aria-labelledby` / `aria-describedby` 解析、禁用标签与变异负例。
+
 ## 0.1.23
 
 shared 经 catalog 抬到 `^0.3.1`：运行期入口收敛为 `./tool` / `./client`，本仓的 shared 导入全部迁到新入口，host 构建经 `toolImportTransform` 把 `/tool` 拆成 `internal/tool/*`；client 仍按 `dsh.client.external` 外置 `/client`。宿主因此只物化一份 shared 模块实例。设置卡草稿层改用 shared 的 `useCardDraft`（touched / eff / setField / discard / 越界集 / pendingCount 一并收编），数字边界改用 `numberBoundsOf`；本地 `isInside` / `isAncestorDirOf` 的判据本体与工作目录形状守卫删除：前两者保留旧签名、委托 shared 的 `isPathInside` / `isAncestorDirOf`（`path` 仍取宿主实现），工作目录守卫改由 shared 的 `isWorkingDirectory` 提供。devDependencies 补 `@deepseek-ai/dsh-fs-patch`、`@deepseek-ai/dsh-output-retention` 与 `@rolldown/plugin-transform-imports`（peer 同步）。设置项不变；原生/MCP 读取面的密钥读取另见下方 `Added`。

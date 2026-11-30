@@ -22,7 +22,6 @@ import {
   ToggleCell,
   ToggleGrid,
   diffTouched,
-  ensureCardUiCss,
   numberBoundsOf,
   splitHint,
   useCardDraft,
@@ -30,11 +29,11 @@ import {
 import type { ReactNode } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import type { BuiltInLocaleId } from "@deepseek-ai/dsh-client-locale/client";
-import type { LocaleDictOf } from "@deepseek-ai/dsh-client-ui-slots";
+import type { LocaleDictOf } from "@deepseek-ai/dsh-client-ui-slots/client";
 import type { SlotRegistry } from "@deepseek-ai/dsh-client-ui-renderer/client";
 import type { ConfigForm, ConfigFormSnapshot } from "@deepseek-ai/dsh-client-ui-settings/client";
 // 槽位契约的所有权在属主包：`plugins.bundle.config` 由 plugin-manager 通过
-// `declare module '@deepseek-ai/dsh-client-ui-slots' { interface SlotMap }` 交出
+// `declare module '@deepseek-ai/dsh-client-ui-slots/client' { interface SlotMap }` 交出
 // （installed `dsh-client-ui-plugin-manager/lib/types/client/slot-contract.d.ts`，
 // 文件头明写「A registrant merges this contract with `import type` and registers through
 // `ctx.slots`; it never imports this package at runtime」）。本包原先没有把那份 merge
@@ -760,7 +759,7 @@ const SESSION_PANEL_SECTION = "conversation.session.panel.section";
  * `lib/types/client/slots.d.ts` 的 list 契约就地补一条声明：owner 两枚（presentation /
  * dismissOverlay）本组件不用，组件只接自己 inject 进来的 `t` 与 `read`。
  */
-declare module "@deepseek-ai/dsh-client-ui-slots" {
+declare module "@deepseek-ai/dsh-client-ui-slots/client" {
   interface SlotMap {
     "conversation.session.panel.section": {
       kind: "list";
@@ -832,13 +831,6 @@ function cardStore(form: EntryForm): {
 const inject = ["slots", "configForms", "locale"];
 
 function apply(ctx: ClientCtx): void {
-  ctx.effect(() => {
-    // 统计块的私有样式已收进 shared card-ui v2（KPI 瓦片 / Callout），这里只注入共享一份。
-    const disposeShared = ensureCardUiCss();
-    return () => {
-      disposeShared();
-    };
-  }, "danger-guard-card: styles");
   // 当前宿主：表单按 **profile 条目 id** 取，而本包的条目 id == 设置命名空间 `SETTINGS_NS`
   //（= bulkhead 里持有 Config schema 的那一行 `danger-guard-settings`，见文件头注释与
   // cordis.patch.yml）。旧写法 `settingsScope.bind({ namespace: SETTINGS_NS })` 取的就是

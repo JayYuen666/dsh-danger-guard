@@ -116,6 +116,8 @@ interface ReportPayload {
 interface MockCtx {
   tools: {
     guard: (fn: GuardCall["fn"]) => () => void;
+    /** Native 根枚举直接暴露的工具；PTC 根只暴露 run_code。 */
+    getAll?: () => readonly { name: string }[];
     /** 官方的按名查询（installed dsh-tools index.d.ts）。本包只用它探测
      *  「这条工具名在不在」，缺席/抛错都按"在"处理——见下面的在位探测一组。 */
     get?: (name: string) => unknown;
@@ -1297,12 +1299,13 @@ describe("会话当前工作目录：判据跟到 cd 之后（ctx.workingDirecto
   });
 });
 
-describe("检索工具的在位探测：指令只点这台宿主上注册着的那几枚", () => {
+describe("检索工具的在位探测：Native 精确过滤，PTC/不可枚举按 unknown 放行", () => {
   // 默认名单里 grep/glob 出自宿主 stock 目录，而 zg_search（连它的 root/query/fts/vector 参数表）
   // 出自**另一枚插件**（本仓同级包 @jayyuen66/dsh-zvec-grep）——装不装逐台不同。没装还点名它，
   // 就是"指令不可照做"：模型照着烧一次调用，然后被同一个缺项再拒一次。
-  it("stock 名字（grep/glob）免探一律点；插件工具按探测结果点", () => {
+  it("stock 名字（grep/glob）免探一律点；Native 根的插件工具按探测结果点", () => {
     const ctx = createMockCtx();
+    ctx.tools.getAll = () => [{ name: "grep" }];
     ctx.tools.get = (name: string): unknown => (name === "grep" ? {} : undefined);
     applyPlugin(ctx);
     const message = ctx.guardInstalled!.fn(editWithoutEvidence("s-present"));
@@ -1311,25 +1314,27 @@ describe("检索工具的在位探测：指令只点这台宿主上注册着的�
     // 实测缺陷回归：program 模式下探测这一步看不见原生工具，早前这下会把 glob 一并摘掉 ⇒
     // 引用证据只剩 zg_search。stock 名字随宿主出厂，探测不到不等于不存在。
     assert.match(message!, /glob/u, "stock 名字免探，探不到也不该把门关上");
-    assert.doesNotMatch(message!, /zg_search/u, "插件工具没注册就不点（探测口存在的意义）");
+    assert.doesNotMatch(message!, /zg_search/u, "Native 根没注册的插件工具不点");
   });
 
-  it("探测抛错 ⇒ 一律算「在」：宁可多点名一个名字，也不把模型要走的门关上", () => {
+  it("当 Native 根的按名探测抛错：一律算「在」，宁可多点名也不把模型要走的门关上", () => {
     const ctx = createMockCtx();
+    ctx.tools.getAll = () => [{ name: "grep" }];
     ctx.tools.get = (): never => {
       throw new Error("宿主这枚成员在别的版本上没有");
     };
     applyPlugin(ctx);
     const message = ctx.guardInstalled!.fn(editWithoutEvidence("s-throw"));
     assert.equal(typeof message, "string", "探测失败不许影响判定，更不许抛进 guard 热路径");
-    assert.match(message!, /grep|glob/u, "退化成不筛 ⇒ 名单原样给模型");
+    assert.match(message!, /zg_search/u, "退化成不筛 ⇒ 名单原样给模型");
   });
 
   it("tools 面根本没有 get（老宿主/别的实现）⇒ 同样退化成不筛", () => {
     const ctx = createMockCtx();
+    ctx.tools.getAll = () => [{ name: "grep" }];
     applyPlugin(ctx);
     const message = ctx.guardInstalled!.fn(editWithoutEvidence("s-noget"));
-    assert.match(message!, /grep/u, "探不到就不筛，判定面一条不减");
+    assert.match(message!, /zg_search/u, "探不到就不筛，判定面一条不减");
   });
 });
 

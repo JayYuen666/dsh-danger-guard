@@ -1,297 +1,86 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="720" viewBox="0 0 1180 720" role="img" aria-labelledby="title desc" font-family="Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
-  <title id="title">dsh-danger-guard pre-dispatch control flow</title>
-  <desc id="desc">A tool call enters three guards—dangerous commands, secret paths, and first-edit evidence—then one verdict panel resolves to allow, ask, or deny.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1180" height="720" viewBox="0 0 1180 720" preserveAspectRatio="xMidYMid meet" overflow="hidden" role="img" aria-labelledby="dsh-title" aria-describedby="dsh-desc" font-family="Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+  <title id="dsh-title">DSH PLUGIN · GUARD FLOW — One tool call, three checks in order</title>
+  <desc id="dsh-desc">Checks run in sequence and short-circuit; presets decide the final verdict.</desc>
   <defs>
-    <linearGradient id="bgLight" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#eef4ff"/>
-      <stop offset="0.55" stop-color="#f8fafc"/>
-      <stop offset="1" stop-color="#eef2f7"/>
-    </linearGradient>
-    <linearGradient id="bgDark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#070b16"/>
-      <stop offset="0.55" stop-color="#0b1220"/>
-      <stop offset="1" stop-color="#111827"/>
-    </linearGradient>
-    <radialGradient id="glow">
-      <stop offset="0" stop-color="#658eff" stop-opacity=".22"/>
-      <stop offset="1" stop-color="#658eff" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="glowViolet">
-      <stop offset="0" stop-color="#8b5cf6" stop-opacity=".16"/>
-      <stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="iconLight" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#eef4ff"/>
-      <stop offset="1" stop-color="#e0e7ff"/>
-    </linearGradient>
-    <linearGradient id="iconDark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#172554"/>
-      <stop offset="1" stop-color="#1e1b4b"/>
-    </linearGradient>
-    <linearGradient id="chipLight" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#eef4ff"/>
-      <stop offset="1" stop-color="#e0e7ff"/>
-    </linearGradient>
-    <linearGradient id="chipDark" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#172554"/>
-      <stop offset="1" stop-color="#1e1b4b"/>
-    </linearGradient>
-    <linearGradient id="allowLight" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#ecfdf5"/>
-      <stop offset="1" stop-color="#f0fdf4"/>
-    </linearGradient>
-    <linearGradient id="allowDark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#10291e"/>
-      <stop offset="1" stop-color="#0f241d"/>
-    </linearGradient>
-    <linearGradient id="askLight" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#fffbeb"/>
-      <stop offset="1" stop-color="#fef3c7"/>
-    </linearGradient>
-    <linearGradient id="askDark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2b2411"/>
-      <stop offset="1" stop-color="#241d0d"/>
-    </linearGradient>
-    <linearGradient id="denyLight" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#fef2f2"/>
-      <stop offset="1" stop-color="#fee2e2"/>
-    </linearGradient>
-    <linearGradient id="denyDark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2d1719"/>
-      <stop offset="1" stop-color="#261214"/>
-    </linearGradient>
-    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#94a3b8" stroke-opacity=".12" stroke-width="1"/>
-    </pattern>
-    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
-      <feDropShadow dx="0" dy="12" stdDeviation="18" flood-color="#0f172a" flood-opacity=".09"/>
-    </filter>
-    <filter id="shadowAllow" x="-30%" y="-30%" width="160%" height="170%">
-      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#22c55e" flood-opacity=".14"/>
-    </filter>
-    <filter id="shadowAsk" x="-30%" y="-30%" width="160%" height="170%">
-      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#f59e0b" flood-opacity=".14"/>
-    </filter>
-    <filter id="shadowDeny" x="-30%" y="-30%" width="160%" height="170%">
-      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#ef4444" flood-opacity=".14"/>
-    </filter>
-    <marker id="head" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto">
-      <path d="M0,0 L8,4 L0,8 z" fill="#94a3b8"/>
-    </marker>
-    <marker id="headAccent" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto">
-      <path d="M0,0 L8,4 L0,8 z" fill="#658eff"/>
-    </marker>
-    <symbol id="i-shield" viewBox="0 0 24 24">
-      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-      <path d="m9 12 2 2 4-4"/>
-    </symbol>
-    <symbol id="i-terminal" viewBox="0 0 24 24">
-      <rect x="3" y="4" width="18" height="16" rx="3"/>
-      <path d="m7 9 3 3-3 3M13 15h4"/>
-    </symbol>
-    <symbol id="i-file" viewBox="0 0 24 24">
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-      <path d="M14 2v6h6M8 13h8M8 17h6"/>
-    </symbol>
-    <symbol id="i-patch" viewBox="0 0 24 24">
-      <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/>
-      <path d="M9 12h6M12 9v6"/>
-    </symbol>
-    <symbol id="i-command" viewBox="0 0 24 24">
-      <path d="m4 17 5-5-5-5M12 19h8"/>
-    </symbol>
-    <symbol id="i-key" viewBox="0 0 24 24">
-      <circle cx="8" cy="15" r="4"/>
-      <path d="m11 12 9-9M17 6l3 3M14 9l2 2"/>
-    </symbol>
-    <symbol id="i-search" viewBox="0 0 24 24">
-      <circle cx="11" cy="11" r="7"/>
-      <path d="m20 20-4-4"/>
-    </symbol>
-    <symbol id="i-check" viewBox="0 0 24 24">
-      <path d="m5 12 4 4L19 6"/>
-    </symbol>
-    <symbol id="i-x" viewBox="0 0 24 24">
-      <path d="M6 6l12 12M18 6 6 18"/>
-    </symbol>
-    <symbol id="i-help" viewBox="0 0 24 24">
-      <circle cx="12" cy="12" r="9"/>
-      <path d="M9.5 9a2.5 2.5 0 1 1 4.2 1.8c-1 .7-1.7 1.2-1.7 2.7M12 17h.01"/>
-    </symbol>
-    <symbol id="i-sliders" viewBox="0 0 24 24">
-      <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>
-    </symbol>
+    <linearGradient id="dsh-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0" stop-color="#120c0e"/><stop offset="1" stop-color="#0b0910"/></linearGradient>
+    <radialGradient id="dsh-glow-red" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#f25a5a" stop-opacity=".22"/><stop offset="1" stop-color="#f25a5a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="dsh-glow-gold" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#f7ad31" stop-opacity=".14"/><stop offset="1" stop-color="#f7ad31" stop-opacity="0"/></radialGradient>
+    <pattern id="dsh-grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M34 .5H.5V34" fill="none" stroke="#fff" stroke-opacity=".05" stroke-width="1"/></pattern>
+    <linearGradient id="dsh-brand" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0" stop-color="#f25a5a"/><stop offset="1" stop-color="#f7ad31"/></linearGradient>
+    <linearGradient id="dsh-top" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0" stop-color="#f25a5a" stop-opacity=".55"/><stop offset=".5" stop-color="#f7ad31" stop-opacity=".55"/><stop offset="1" stop-color="#f25a5a" stop-opacity=".55"/></linearGradient>
+    <linearGradient id="dsh-chip-bg" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0" stop-color="#f25a5a" stop-opacity=".16"/><stop offset="1" stop-color="#f7ad31" stop-opacity=".10"/></linearGradient>
+    <linearGradient id="dsh-tile-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0" stop-color="#f25a5a" stop-opacity=".20"/><stop offset="1" stop-color="#b03636" stop-opacity=".24"/></linearGradient>
+    <marker id="dsh-arrow" viewBox="0 0 9 8" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#f25a5a" fill-opacity=".85"/></marker>
+    <symbol id="dsh-shield-check" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="dsh-terminal" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6M12 19h8"/></symbol>
+    <symbol id="dsh-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></symbol>
+    <symbol id="dsh-split" viewBox="0 0 24 24"><path d="M16 3h5v5M8 3H3v5M21 3l-7.5 7.5M3 3l7.5 7.5"/><circle cx="12" cy="16" r="3"/></symbol>
+    <symbol id="dsh-plug" viewBox="0 0 24 24"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></symbol>
+    <symbol id="dsh-key" viewBox="0 0 24 24"><path d="m15.5 7.5 3 3L22 7l-3-3"/><circle cx="8" cy="16" r="5"/><path d="m11.5 12.5 4-4"/></symbol>
+    <symbol id="dsh-file-search" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><circle cx="11.5" cy="14" r="2.5"/><path d="M13.3 15.8 15 17.5"/></symbol>
+    <symbol id="dsh-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2"/></symbol>
+    <symbol id="dsh-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="dsh-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></symbol>
+    <symbol id="dsh-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <g id="dsh-input-frame"><rect width="210" height="58" rx="12" class="dsh-soft"/><rect x="12" y="13" width="32" height="32" rx="10" class="dsh-tile"/></g>
+    <g id="dsh-guard-frame"><rect width="430" height="134" rx="18" class="dsh-panel"/><circle cx="34" cy="32" r="14" fill="#f25a5a"/><rect x="58" y="14" width="36" height="36" rx="11" class="dsh-tile"/></g>
   </defs>
   <style>
-    :root {
-      --text: #0f172a;
-      --muted: #64748b;
-      --panel: #ffffff;
-      --panel-soft: #f8fafc;
-      --border: #dbe3ee;
-      --accent: #4f6fd8;
-      --accent-soft: #eef4ff;
-      --green: #15803d;
-      --green-soft: #ecfdf5;
-      --amber: #a16207;
-      --amber-soft: #fffbeb;
-      --red: #b91c1c;
-      --red-soft: #fef2f2;
-    }
-    .bg { fill: url(#bgLight); }
-    .title { fill: var(--text); font-size: 30px; font-weight: 720; letter-spacing: -.6px; }
-    .eyebrow { fill: var(--accent); font-size: 12px; font-weight: 750; letter-spacing: 1.6px; }
-    .panel { fill: var(--panel); stroke: var(--border); stroke-width: 1.2; filter: url(#shadow); }
-    .panel-soft { fill: var(--panel-soft); stroke: var(--border); stroke-width: 1.2; }
-    .card-title { fill: var(--text); font-size: 19px; font-weight: 700; }
-    .muted { fill: var(--muted); font-size: 14px; }
-    .small { fill: var(--muted); font-size: 12.5px; }
-    .mono { font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; font-size: 14px; fill: var(--text); }
-    .number { fill: var(--accent); font-size: 13px; font-weight: 800; letter-spacing: 1px; }
-    .chip { fill: url(#chipLight); stroke: #c7d7fe; }
-    .chip-text { fill: var(--accent); font-size: 12px; font-weight: 700; }
-    .icon-box { fill: url(#iconLight); }
-    .icon { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-    .rail { stroke: #658eff; stroke-width: 2.2; fill: none; }
-    .rail-dot { fill: #658eff; }
-    .arrow { stroke: #94a3b8; stroke-width: 2; fill: none; marker-end: url(#head); }
-    .allow-bg { fill: url(#allowLight); stroke: #bbf7d0; filter: url(#shadowAllow); }
-    .ask-bg { fill: url(#askLight); stroke: #fde68a; filter: url(#shadowAsk); }
-    .deny-bg { fill: url(#denyLight); stroke: #fecaca; filter: url(#shadowDeny); }
-    .allow { fill: none; stroke: var(--green); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-    .ask { fill: none; stroke: var(--amber); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-    .deny { fill: none; stroke: var(--red); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-    .allow-text { fill: var(--green); }
-    .ask-text { fill: var(--amber); }
-    .deny-text { fill: var(--red); }
-    @media (prefers-color-scheme: dark) {
-      .bg { fill: url(#bgDark); }
-      .icon-box { fill: url(#iconDark); }
-      .chip { fill: url(#chipDark); stroke: #3730a3; }
-      .allow-bg { fill: url(#allowDark); stroke: #166534; }
-      .ask-bg { fill: url(#askDark); stroke: #854d0e; }
-      .deny-bg { fill: url(#denyDark); stroke: #991b1b; }
-      :root {
-        --text: #f8fafc;
-        --muted: #94a3b8;
-        --panel: #111827;
-        --panel-soft: #0d1424;
-        --border: #29364f;
-        --accent: #93b4ff;
-        --accent-soft: #172554;
-        --green: #86efac;
-        --green-soft: #10291e;
-        --amber: #fcd34d;
-        --amber-soft: #2b2411;
-        --red: #fca5a5;
-        --red-soft: #2d1719;
-      }
-      .chip { stroke: #3730a3; }
-      .allow-bg { stroke: #166534; }
-      .ask-bg { stroke: #854d0e; }
-      .deny-bg { stroke: #991b1b; }
-    }
+    .dsh-strong{fill:#f2f5fb;font-weight:700} .dsh-copy{fill:#d6deec;fill-opacity:.82} .dsh-muted{fill:#94a0b6;fill-opacity:.85}
+    .dsh-label{fill:#f25a5a;font-size:12px;font-weight:700;letter-spacing:1.6px} .dsh-tool-name{fill:#f25a5a;font-size:13.5px;font-family:ui-monospace,'SF Mono',SFMono-Regular,Menlo,Monaco,Consolas,'Liberation Mono',monospace}
+    .dsh-panel{fill:#fff;fill-opacity:.045;stroke:#fff;stroke-opacity:.10;stroke-width:1} .dsh-soft{fill:#fff;fill-opacity:.03;stroke:#fff;stroke-opacity:.07;stroke-width:1}
+    .dsh-tile{fill:url(#dsh-tile-bg);stroke:#f25a5a;stroke-opacity:.28;stroke-width:1} .dsh-icon{fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+    .dsh-number{fill:#0b0d12;font-size:13.5px;font-weight:700;text-anchor:middle} .dsh-chip{fill:url(#dsh-chip-bg);stroke:#f25a5a;stroke-opacity:.35;stroke-width:1} .dsh-chiptext{font-size:11.5px;font-weight:600;text-anchor:middle}
+    .dsh-allow{fill:#22c55e;fill-opacity:.13;stroke:#4ed17e;stroke-opacity:.35;stroke-width:1} .dsh-warn{fill:#f59e0b;fill-opacity:.13;stroke:#f59e0b;stroke-opacity:.38;stroke-width:1} .dsh-deny{fill:#f25a5a;fill-opacity:.13;stroke:#f25a5a;stroke-opacity:.38;stroke-width:1}
+    .dsh-exit{fill:#f7ad31;font-size:11.5px;font-weight:600;text-anchor:end} .dsh-flow{fill:none;stroke:#f25a5a;stroke-opacity:.75;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round} .dsh-jump{fill:none;stroke:#f7ad31;stroke-opacity:.8;stroke-width:1.5;stroke-dasharray:3 3;stroke-linecap:round}
   </style>
 
-  <rect width="1180" height="720" class="bg"/>
-  <rect width="1180" height="720" fill="url(#grid)"/>
-  <circle cx="1080" cy="40" r="250" fill="url(#glow)"/>
-  <circle cx="70" cy="700" r="240" fill="url(#glowViolet)"/>
+  <!-- Background and header -->
+  <rect width="1180" height="720" fill="url(#dsh-bg)"/><circle cx="1014.8" cy="0" r="330" fill="url(#dsh-glow-red)"/><circle cx="0" cy="720" r="300" fill="url(#dsh-glow-gold)"/><rect width="1180" height="720" fill="url(#dsh-grid)"/><rect width="1180" height="3" fill="url(#dsh-top)" opacity=".9"/>
+  <text x="56" y="48" font-size="12.5" font-weight="700" letter-spacing="2.4" fill="url(#dsh-brand)">DSH PLUGIN · GUARD FLOW</text>
+  <text x="56" y="86" font-size="31" class="dsh-strong">One tool call, three checks in order</text><text x="56" y="120" font-size="15" class="dsh-muted">Checks run in sequence and short-circuit; presets decide the final verdict.</text>
+  <rect x="847" y="42" width="209" height="30" rx="15" fill="url(#dsh-chip-bg)" stroke="#f25a5a" stroke-opacity=".4"/><circle cx="875" cy="57" r="3.5" fill="#f25a5a"/><text x="886" y="61.5" font-size="12.5" font-weight="600" fill="#f25a5a">sequential, not parallel</text>
+  <rect x="1072" y="34" width="52" height="52" rx="16" class="dsh-tile"/><use href="#dsh-shield-check" xlink:href="#dsh-shield-check" x="1086" y="48" width="24" height="24" class="dsh-icon" stroke="#f25a5a"/>
 
-  <rect x="48" y="34" width="66" height="66" rx="18" class="panel"/>
-  <use href="#i-shield" x="69" y="55" width="24" height="24" class="icon"/>
+  <!-- Input surface -->
+  <rect x="56" y="152" width="250" height="454" rx="18" class="dsh-panel"/><rect x="76" y="164" width="40" height="40" rx="12" class="dsh-tile"/><use href="#dsh-terminal" xlink:href="#dsh-terminal" x="85.5" y="173.5" width="21" height="21" class="dsh-icon" stroke="#f25a5a"/><text x="130" y="190" font-size="16.5" class="dsh-strong">Tool call</text>
+  <text x="76" y="236" class="dsh-label">INPUT SURFACE</text>
+  <g transform="translate(76 250)"><use href="#dsh-input-frame" xlink:href="#dsh-input-frame"/><use href="#dsh-terminal" xlink:href="#dsh-terminal" x="19" y="20" width="18" height="18" class="dsh-icon" stroke="#f25a5a"/><text x="56" y="26" class="dsh-tool-name">bash / pwsh</text><text x="56" y="45" font-size="12" class="dsh-muted">command text</text></g>
+  <g transform="translate(76 316)"><use href="#dsh-input-frame" xlink:href="#dsh-input-frame"/><use href="#dsh-file" xlink:href="#dsh-file" x="19" y="20" width="18" height="18" class="dsh-icon" stroke="#f25a5a"/><text x="56" y="26" class="dsh-tool-name">edit / write</text><text x="56" y="45" font-size="12" class="dsh-muted">file targets</text></g>
+  <g transform="translate(76 382)"><use href="#dsh-input-frame" xlink:href="#dsh-input-frame"/><use href="#dsh-split" xlink:href="#dsh-split" x="19" y="20" width="18" height="18" class="dsh-icon" stroke="#f25a5a"/><text x="56" y="26" class="dsh-tool-name">apply_patch</text><text x="56" y="45" font-size="12" class="dsh-muted">per-operation targets</text></g>
+  <g transform="translate(76 448)"><use href="#dsh-input-frame" xlink:href="#dsh-input-frame"/><use href="#dsh-plug" xlink:href="#dsh-plug" x="19" y="20" width="18" height="18" class="dsh-icon" stroke="#f25a5a"/><text x="56" y="26" class="dsh-tool-name">MCP tools</text><text x="56" y="45" font-size="12" class="dsh-muted">command &amp; edit faces</text></g>
+  <path d="M76 528H286" fill="none" stroke="#fff" stroke-opacity=".10"/><text x="76" y="552" font-size="12.3" class="dsh-muted" xml:space="preserve">terminal_send text joins the <tspan x="76" dy="18">command face.</tspan></text>
 
-  <text x="136" y="61" class="eyebrow">DSH PLUGIN · PRE-DISPATCH GUARD</text>
-  <text x="136" y="91" class="title">Before a tool call leaves dsh</text>
-  <text x="980" y="72" text-anchor="middle" class="eyebrow">3 GUARDS → 1 VERDICT</text>
+  <!-- Sequential guards -->
+  <text x="555" y="140" text-anchor="middle" class="dsh-label">GUARDS</text>
+  <g transform="translate(340 152)"><use href="#dsh-guard-frame" xlink:href="#dsh-guard-frame"/><text x="34" y="37" class="dsh-number">1</text><use href="#dsh-terminal" xlink:href="#dsh-terminal" x="65.5" y="21.5" width="21" height="21" class="dsh-icon" stroke="#f25a5a"/>
+    <text x="110" y="38" font-size="16.5" class="dsh-strong">Dangerous command face</text><text x="20" y="66" font-size="13.2" class="dsh-copy">Per-segment scan; any deny denies the whole string</text>
+    <g class="dsh-chiptext" fill="#f25a5a"><rect x="20" y="78" width="102" height="24" rx="12" class="dsh-chip"/><text x="71" y="94">23 rule keys</text><rect x="130" y="78" width="146" height="24" rx="12" class="dsh-chip"/><text x="203" y="94">severity picks deny</text></g>
+    <text x="412" y="119" class="dsh-exit">bash hit → write gate skipped</text>
+  </g>
+  <g transform="translate(340 312)"><use href="#dsh-guard-frame" xlink:href="#dsh-guard-frame"/><text x="34" y="37" class="dsh-number">2</text><use href="#dsh-key" xlink:href="#dsh-key" x="65.5" y="21.5" width="21" height="21" class="dsh-icon" stroke="#f25a5a"/>
+    <text x="110" y="38" font-size="16.5" class="dsh-strong">Secret path gate</text><text x="20" y="66" font-size="13.2" class="dsh-copy">Write face denies outright; reads follow mode table</text>
+    <g class="dsh-chiptext" fill="#f25a5a"><rect x="20" y="78" width="90" height="24" rx="12" class="dsh-chip"/><text x="65" y="94">secretPath</text><rect x="118" y="78" width="104" height="24" rx="12" class="dsh-chip"/><text x="170" y="94">opaqueTarget</text></g>
+    <text x="412" y="119" class="dsh-exit">secret deny → fact gate skipped</text>
+  </g>
+  <g transform="translate(340 472)"><use href="#dsh-guard-frame" xlink:href="#dsh-guard-frame"/><text x="34" y="37" class="dsh-number">3</text><use href="#dsh-file-search" xlink:href="#dsh-file-search" x="65.5" y="21.5" width="21" height="21" class="dsh-icon" stroke="#f25a5a"/>
+    <text x="110" y="38" font-size="16.5" class="dsh-strong">First-edit fact gate</text><text x="20" y="66" font-size="13.2" class="dsh-copy">read → refs → probes; four outcomes</text>
+    <g class="dsh-chiptext"><rect x="20" y="78" width="58" height="24" rx="12" class="dsh-allow"/><text x="49" y="94" fill="#4ed17e">allow</text><rect x="86" y="78" width="58" height="24" rx="12" class="dsh-warn"/><text x="115" y="94" fill="#f7ad31">quota</text><rect x="152" y="78" width="52" height="24" rx="12" class="dsh-deny"/><text x="178" y="94" fill="#f25a5a">deny</text><rect x="212" y="78" width="116" height="24" rx="12" class="dsh-warn"/><text x="270" y="94" fill="#f7ad31">indeterminate</text></g>
+  </g>
 
-  <rect x="48" y="154" width="250" height="424" rx="20" class="panel"/>
-  <rect x="70" y="176" width="42" height="42" rx="12" class="icon-box"/>
-  <use href="#i-terminal" x="80" y="186" width="22" height="22" class="icon"/>
-  <text x="124" y="204" class="card-title">Tool call</text>
-  <text x="72" y="242" class="eyebrow">INPUT SURFACES</text>
+  <!-- Verdict -->
+  <rect x="804" y="152" width="320" height="454" rx="18" class="dsh-panel"/><text x="824" y="188" class="dsh-label">VERDICT</text>
+  <g transform="translate(822 200)"><rect width="284" height="88" rx="13" class="dsh-allow"/><use href="#dsh-check" xlink:href="#dsh-check" x="20" y="34" width="20" height="20" class="dsh-icon" stroke="#4ed17e"/><text x="54" y="39" font-size="16" font-weight="700" fill="#4ed17e">Allow</text><text x="54" y="59" font-size="12.6" class="dsh-muted">The call proceeds normally.</text></g>
+  <g transform="translate(822 298)"><rect width="284" height="88" rx="13" class="dsh-warn"/><use href="#dsh-help" xlink:href="#dsh-help" x="20" y="34" width="20" height="20" class="dsh-icon" stroke="#f7ad31"/><text x="54" y="39" font-size="16" font-weight="700" fill="#f7ad31">Ask</text><text x="54" y="59" font-size="12.6" class="dsh-muted">Ask via host approval flow.</text></g>
+  <g transform="translate(822 396)"><rect width="284" height="88" rx="13" class="dsh-deny"/><use href="#dsh-x" xlink:href="#dsh-x" x="20" y="34" width="20" height="20" class="dsh-icon" stroke="#f25a5a"/><text x="54" y="31" font-size="16" font-weight="700" fill="#f25a5a">Deny</text><text x="54" y="51" font-size="12.6" class="dsh-muted" xml:space="preserve">Reason + one actionable <tspan x="54" dy="16">way out.</tspan></text></g>
+  <text x="964" y="514" text-anchor="middle" font-size="12" class="dsh-muted">ask folds to deny when unaskable.</text>
+  <rect x="822" y="536" width="284" height="54" rx="12" class="dsh-soft"/><text x="840" y="559" font-size="12.2" class="dsh-copy">Presets change the verdict</text><text x="840" y="578" font-size="11.5" class="dsh-muted">same rule may allow / ask / deny per mode</text>
 
-  <rect x="70" y="260" width="206" height="72" rx="14" class="panel-soft"/>
-  <circle cx="96" cy="296" r="17" class="icon-box"/>
-  <use href="#i-command" x="85" y="285" width="22" height="22" class="icon"/>
-  <text x="124" y="292" class="mono">bash / pwsh</text>
-  <text x="124" y="314" class="small">command text</text>
+  <!-- Main flow and short-circuit exits -->
+  <g class="dsh-flow"><path d="M306 184H338" marker-end="url(#dsh-arrow)"/><path d="M555 286V310" marker-end="url(#dsh-arrow)"/><path d="M555 446V470" marker-end="url(#dsh-arrow)"/><path d="M770 539H787V184H802" marker-end="url(#dsh-arrow)"/></g>
+  <path d="M760 267H787M760 427H787" class="dsh-jump"/><circle cx="787" cy="267" r="2.6" fill="#f7ad31"/><circle cx="787" cy="427" r="2.6" fill="#f7ad31"/>
 
-  <rect x="70" y="346" width="206" height="72" rx="14" class="panel-soft"/>
-  <circle cx="96" cy="382" r="17" class="icon-box"/>
-  <use href="#i-file" x="85" y="371" width="22" height="22" class="icon"/>
-  <text x="124" y="378" class="mono">edit / write</text>
-  <text x="124" y="400" class="small">file targets</text>
-
-  <rect x="70" y="432" width="206" height="72" rx="14" class="panel-soft"/>
-  <circle cx="96" cy="468" r="17" class="icon-box"/>
-  <use href="#i-patch" x="85" y="457" width="22" height="22" class="icon"/>
-  <text x="124" y="464" class="mono">apply_patch</text>
-  <text x="124" y="486" class="small">per operation target</text>
-
-  <text x="72" y="536" class="small">MCP command and edit tools</text>
-  <text x="72" y="555" class="small">follow the same guard faces.</text>
-
-  <text x="550" y="140" text-anchor="middle" class="eyebrow">GUARD STACK</text>
-  <path d="M298 356H350" class="arrow"/>
-
-  <rect x="350" y="154" width="400" height="120" rx="18" class="panel"/>
-  <text x="374" y="184" class="number">01</text>
-  <circle cx="420" cy="198" r="20" class="icon-box"/>
-  <use href="#i-command" x="409" y="187" width="22" height="22" class="icon"/>
-  <text x="454" y="205" class="card-title">Dangerous commands</text>
-  <text x="374" y="238" class="muted">Hook bypass · deletion · download-and-run</text>
-  <rect x="374" y="248" width="132" height="20" rx="10" class="chip"/>
-  <text x="440" y="262" text-anchor="middle" class="chip-text">preset-based</text>
-
-  <rect x="350" y="296" width="400" height="120" rx="18" class="panel"/>
-  <text x="374" y="326" class="number">02</text>
-  <circle cx="420" cy="340" r="20" class="icon-box"/>
-  <use href="#i-key" x="409" y="329" width="22" height="22" class="icon"/>
-  <text x="454" y="347" class="card-title">Secret paths</text>
-  <text x="374" y="380" class="muted">Credentials, private keys and opaque targets</text>
-  <rect x="374" y="390" width="70" height="20" rx="10" class="chip"/>
-  <text x="409" y="404" text-anchor="middle" class="chip-text">deny</text>
-
-  <rect x="350" y="438" width="400" height="120" rx="18" class="panel"/>
-  <text x="374" y="468" class="number">03</text>
-  <circle cx="420" cy="482" r="20" class="icon-box"/>
-  <use href="#i-search" x="409" y="471" width="22" height="22" class="icon"/>
-  <text x="454" y="489" class="card-title">First-edit fact gate</text>
-  <text x="374" y="522" class="muted">Read + reference + risk-based layer evidence</text>
-  <rect x="374" y="532" width="106" height="20" rx="10" class="chip"/>
-  <text x="427" y="546" text-anchor="middle" class="chip-text">action list</text>
-
-  <text x="785" y="338" text-anchor="middle" class="eyebrow">COMBINED</text>
-  <path d="M750 356H820" class="arrow"/>
-
-  <rect x="820" y="154" width="312" height="424" rx="20" class="panel"/>
-  <text x="844" y="190" class="eyebrow">FINAL VERDICT</text>
-  <text x="844" y="220" class="card-title">One decision</text>
-
-  <rect x="840" y="242" width="272" height="88" rx="15" class="allow-bg"/>
-  <circle cx="870" cy="270" r="15" fill="#dcfce7"/>
-  <use href="#i-check" x="861" y="261" width="18" height="18" class="allow"/>
-  <text x="896" y="276" class="card-title allow-text">Allow</text>
-  <text x="860" y="308" class="muted">The call continues normally.</text>
-
-  <rect x="840" y="344" width="272" height="88" rx="15" class="ask-bg"/>
-  <circle cx="870" cy="372" r="15" fill="#fef3c7"/>
-  <use href="#i-help" x="861" y="363" width="18" height="18" class="ask"/>
-  <text x="896" y="378" class="card-title ask-text">Ask</text>
-  <text x="860" y="410" class="muted">The user must approve.</text>
-
-  <rect x="840" y="446" width="272" height="88" rx="15" class="deny-bg"/>
-  <circle cx="870" cy="474" r="15" fill="#fee2e2"/>
-  <use href="#i-x" x="861" y="465" width="18" height="18" class="deny"/>
-  <text x="896" y="480" class="card-title deny-text">Deny</text>
-  <text x="860" y="512" class="muted">Reason + a specific way out.</text>
-
-  <text x="976" y="558" text-anchor="middle" class="small">A deny segment wins over ask.</text>
-
-  <rect x="48" y="616" width="1084" height="72" rx="18" class="panel"/>
-  <circle cx="82" cy="652" r="18" class="icon-box"/>
-  <use href="#i-sliders" x="71" y="641" width="22" height="22" class="icon"/>
-  <text x="116" y="647" class="card-title">Permission presets change the outcome</text>
-  <text x="116" y="672" class="muted">The same rule can allow, ask or deny. The full matrix and sandbox boundaries live in the README.</text>
+  <!-- Independent post-execute note and footer -->
+  <rect x="56" y="618" width="1068" height="32" rx="11" class="dsh-soft"/><rect x="68" y="622" width="24" height="24" rx="7" class="dsh-tile"/><use href="#dsh-history" xlink:href="#dsh-history" x="73" y="627" width="14" height="14" class="dsh-icon" stroke="#f25a5a"/><text x="104" y="638" font-size="12.3" class="dsh-copy">Independent face: references ride along with read results (post-execute).</text>
+  <rect x="56" y="660" width="1068" height="36" rx="14" class="dsh-soft"/><rect x="66" y="667" width="3" height="22" rx="1.5" fill="url(#dsh-brand)"/><text x="80" y="683" font-size="13.5" class="dsh-copy">Every deny carries a reason and a way out; a deny anywhere in one command denies the whole string.</text>
 </svg>

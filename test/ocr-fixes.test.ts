@@ -287,6 +287,10 @@ describe("详情文档引用的图片随包发布", () => {
         "guard-flow.zh.svg",
         "fact-gate-tiers.svg",
         "fact-gate-tiers.zh.svg",
+        "settings-card.svg",
+        "settings-card.zh.svg",
+        "integration-surface.svg",
+        "integration-surface.zh.svg",
       ];
       const sources = await Promise.all(
         files.map(async (file) => ({

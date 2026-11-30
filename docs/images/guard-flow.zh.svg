@@ -1,294 +1,97 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="720" viewBox="0 0 1180 720" role="img" aria-labelledby="title desc" font-family="Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
-  <title id="title">dsh-danger-guard 下发前判定流程</title>
-  <desc id="desc">工具调用经过危险命令、密钥路径、首次编辑证据三道守卫，再由结论面板给出放行、询问或拒绝。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="dsh-flow" xml:lang="zh-CN" width="1180" height="720" viewBox="0 0 1180 720" preserveAspectRatio="xMidYMid meet" overflow="hidden" role="img" aria-labelledby="dsh-title" aria-describedby="dsh-desc">
+  <title id="dsh-title">DSH 插件 · 下发前判定 — 一次工具调用，三道守卫按序检查</title>
+  <desc id="dsh-desc">守卫按固定顺序短路推进，权限预设决定最终结论。</desc>
   <defs>
-    <linearGradient id="bgLight" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#eef4ff"/>
-      <stop offset="0.55" stop-color="#f8fafc"/>
-      <stop offset="1" stop-color="#eef2f7"/>
-    </linearGradient>
-    <linearGradient id="bgDark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#070b16"/>
-      <stop offset="0.55" stop-color="#0b1220"/>
-      <stop offset="1" stop-color="#111827"/>
-    </linearGradient>
-    <radialGradient id="glow">
-      <stop offset="0" stop-color="#658eff" stop-opacity=".22"/>
-      <stop offset="1" stop-color="#658eff" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="glowViolet">
-      <stop offset="0" stop-color="#8b5cf6" stop-opacity=".16"/>
-      <stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="iconLight" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#eef4ff"/>
-      <stop offset="1" stop-color="#e0e7ff"/>
-    </linearGradient>
-    <linearGradient id="iconDark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#172554"/>
-      <stop offset="1" stop-color="#1e1b4b"/>
-    </linearGradient>
-    <linearGradient id="chipLight" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#eef4ff"/>
-      <stop offset="1" stop-color="#e0e7ff"/>
-    </linearGradient>
-    <linearGradient id="chipDark" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#172554"/>
-      <stop offset="1" stop-color="#1e1b4b"/>
-    </linearGradient>
-    <linearGradient id="allowLight" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#ecfdf5"/>
-      <stop offset="1" stop-color="#f0fdf4"/>
-    </linearGradient>
-    <linearGradient id="allowDark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#10291e"/>
-      <stop offset="1" stop-color="#0f241d"/>
-    </linearGradient>
-    <linearGradient id="askLight" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#fffbeb"/>
-      <stop offset="1" stop-color="#fef3c7"/>
-    </linearGradient>
-    <linearGradient id="askDark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2b2411"/>
-      <stop offset="1" stop-color="#241d0d"/>
-    </linearGradient>
-    <linearGradient id="denyLight" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#fef2f2"/>
-      <stop offset="1" stop-color="#fee2e2"/>
-    </linearGradient>
-    <linearGradient id="denyDark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2d1719"/>
-      <stop offset="1" stop-color="#261214"/>
-    </linearGradient>
-    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#94a3b8" stroke-opacity=".12" stroke-width="1"/>
-    </pattern>
-    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
-      <feDropShadow dx="0" dy="12" stdDeviation="18" flood-color="#0f172a" flood-opacity=".09"/>
-    </filter>
-    <filter id="shadowAllow" x="-30%" y="-30%" width="160%" height="170%">
-      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#22c55e" flood-opacity=".14"/>
-    </filter>
-    <filter id="shadowAsk" x="-30%" y="-30%" width="160%" height="170%">
-      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#f59e0b" flood-opacity=".14"/>
-    </filter>
-    <filter id="shadowDeny" x="-30%" y="-30%" width="160%" height="170%">
-      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#ef4444" flood-opacity=".14"/>
-    </filter>
-    <marker id="head" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto">
-      <path d="M0,0 L8,4 L0,8 z" fill="#94a3b8"/>
-    </marker>
-    <symbol id="i-shield" viewBox="0 0 24 24">
-      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-      <path d="m9 12 2 2 4-4"/>
-    </symbol>
-    <symbol id="i-terminal" viewBox="0 0 24 24">
-      <rect x="3" y="4" width="18" height="16" rx="3"/>
-      <path d="m7 9 3 3-3 3M13 15h4"/>
-    </symbol>
-    <symbol id="i-file" viewBox="0 0 24 24">
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-      <path d="M14 2v6h6M8 13h8M8 17h6"/>
-    </symbol>
-    <symbol id="i-patch" viewBox="0 0 24 24">
-      <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/>
-      <path d="M9 12h6M12 9v6"/>
-    </symbol>
-    <symbol id="i-command" viewBox="0 0 24 24">
-      <path d="m4 17 5-5-5-5M12 19h8"/>
-    </symbol>
-    <symbol id="i-key" viewBox="0 0 24 24">
-      <circle cx="8" cy="15" r="4"/>
-      <path d="m11 12 9-9M17 6l3 3M14 9l2 2"/>
-    </symbol>
-    <symbol id="i-search" viewBox="0 0 24 24">
-      <circle cx="11" cy="11" r="7"/>
-      <path d="m20 20-4-4"/>
-    </symbol>
-    <symbol id="i-check" viewBox="0 0 24 24">
-      <path d="m5 12 4 4L19 6"/>
-    </symbol>
-    <symbol id="i-x" viewBox="0 0 24 24">
-      <path d="M6 6l12 12M18 6 6 18"/>
-    </symbol>
-    <symbol id="i-help" viewBox="0 0 24 24">
-      <circle cx="12" cy="12" r="9"/>
-      <path d="M9.5 9a2.5 2.5 0 1 1 4.2 1.8c-1 .7-1.7 1.2-1.7 2.7M12 17h.01"/>
-    </symbol>
-    <symbol id="i-sliders" viewBox="0 0 24 24">
-      <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>
-    </symbol>
+    <linearGradient id="dsh-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0" stop-color="#120c0e"/><stop offset="1" stop-color="#0b0910"/></linearGradient>
+    <linearGradient id="dsh-accent" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0" stop-color="#f25a5a"/><stop offset="1" stop-color="#f7ad31"/></linearGradient>
+    <linearGradient id="dsh-top" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0" stop-color="#f25a5a" stop-opacity=".55"/><stop offset=".5" stop-color="#f7ad31" stop-opacity=".55"/><stop offset="1" stop-color="#f25a5a" stop-opacity=".55"/></linearGradient>
+    <linearGradient id="dsh-icon-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0" stop-color="#f25a5a" stop-opacity=".20"/><stop offset="1" stop-color="#b03636" stop-opacity=".24"/></linearGradient>
+    <linearGradient id="dsh-chip-bg" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0" stop-color="#f25a5a" stop-opacity=".16"/><stop offset="1" stop-color="#f7ad31" stop-opacity=".10"/></linearGradient>
+    <linearGradient id="dsh-number" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0" stop-color="#f25a5a"/><stop offset=".65" stop-color="#f25a5a"/><stop offset="1" stop-color="#b03636"/></linearGradient>
+    <radialGradient id="dsh-glow-red" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#f25a5a" stop-opacity=".22"/><stop offset="1" stop-color="#f25a5a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="dsh-glow-amber" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#f7ad31" stop-opacity=".14"/><stop offset="1" stop-color="#f7ad31" stop-opacity="0"/></radialGradient>
+    <pattern id="dsh-grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M0 .5H34M.5 0V34" fill="none" stroke="#ffffff" stroke-opacity=".05" stroke-width="1"/></pattern>
+    <marker id="dsh-arrow-red" viewBox="0 0 9 8" markerWidth="9" markerHeight="8" markerUnits="userSpaceOnUse" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#f25a5a" fill-opacity=".85"/></marker>
+    <marker id="dsh-arrow-amber" viewBox="0 0 9 8" markerWidth="9" markerHeight="8" markerUnits="userSpaceOnUse" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#f7ad31" fill-opacity=".9"/></marker>
+    <symbol id="dsh-ic-shield-check" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="dsh-ic-terminal" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6M12 19h8"/></symbol>
+    <symbol id="dsh-ic-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></symbol>
+    <symbol id="dsh-ic-split" viewBox="0 0 24 24"><path d="M16 3h5v5M8 3H3v5M21 3l-7.5 7.5M3 3l7.5 7.5"/><circle cx="12" cy="16" r="3"/></symbol>
+    <symbol id="dsh-ic-plug" viewBox="0 0 24 24"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></symbol>
+    <symbol id="dsh-ic-key" viewBox="0 0 24 24"><path d="m15.5 7.5 3 3L22 7l-3-3"/><circle cx="8" cy="16" r="5"/><path d="m11.5 12.5 4-4"/></symbol>
+    <symbol id="dsh-ic-file-search" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6"/><circle cx="11.5" cy="14" r="2.5"/><path d="M13.3 15.8 15 17.5"/></symbol>
+    <symbol id="dsh-ic-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2"/></symbol>
+    <symbol id="dsh-ic-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="dsh-ic-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></symbol>
+    <symbol id="dsh-ic-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
   </defs>
   <style>
-    :root {
-      --text: #0f172a;
-      --muted: #64748b;
-      --panel: #ffffff;
-      --panel-soft: #f8fafc;
-      --border: #dbe3ee;
-      --accent: #4f6fd8;
-      --accent-soft: #eef4ff;
-      --green: #15803d;
-      --green-soft: #ecfdf5;
-      --amber: #a16207;
-      --amber-soft: #fffbeb;
-      --red: #b91c1c;
-      --red-soft: #fef2f2;
-    }
-    .bg { fill: url(#bgLight); }
-    .title { fill: var(--text); font-size: 30px; font-weight: 720; letter-spacing: -.6px; }
-    .eyebrow { fill: var(--accent); font-size: 12px; font-weight: 750; letter-spacing: 1.6px; }
-    .panel { fill: var(--panel); stroke: var(--border); stroke-width: 1.2; filter: url(#shadow); }
-    .panel-soft { fill: var(--panel-soft); stroke: var(--border); stroke-width: 1.2; }
-    .card-title { fill: var(--text); font-size: 19px; font-weight: 700; }
-    .muted { fill: var(--muted); font-size: 14px; }
-    .small { fill: var(--muted); font-size: 12.5px; }
-    .mono { font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; font-size: 14px; fill: var(--text); }
-    .number { fill: var(--accent); font-size: 13px; font-weight: 800; letter-spacing: 1px; }
-    .chip { fill: url(#chipLight); stroke: #c7d7fe; }
-    .chip-text { fill: var(--accent); font-size: 12px; font-weight: 700; }
-    .icon-box { fill: url(#iconLight); }
-    .icon { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-    .rail { stroke: #658eff; stroke-width: 2.2; fill: none; }
-    .rail-dot { fill: #658eff; }
-    .arrow { stroke: #94a3b8; stroke-width: 2; fill: none; marker-end: url(#head); }
-    .allow-bg { fill: url(#allowLight); stroke: #bbf7d0; filter: url(#shadowAllow); }
-    .ask-bg { fill: url(#askLight); stroke: #fde68a; filter: url(#shadowAsk); }
-    .deny-bg { fill: url(#denyLight); stroke: #fecaca; filter: url(#shadowDeny); }
-    .allow { fill: none; stroke: var(--green); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-    .ask { fill: none; stroke: var(--amber); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-    .deny { fill: none; stroke: var(--red); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-    .allow-text { fill: var(--green); }
-    .ask-text { fill: var(--amber); }
-    .deny-text { fill: var(--red); }
-    @media (prefers-color-scheme: dark) {
-      .bg { fill: url(#bgDark); }
-      .icon-box { fill: url(#iconDark); }
-      .chip { fill: url(#chipDark); stroke: #3730a3; }
-      .allow-bg { fill: url(#allowDark); stroke: #166534; }
-      .ask-bg { fill: url(#askDark); stroke: #854d0e; }
-      .deny-bg { fill: url(#denyDark); stroke: #991b1b; }
-      :root {
-        --text: #f8fafc;
-        --muted: #94a3b8;
-        --panel: #111827;
-        --panel-soft: #0d1424;
-        --border: #29364f;
-        --accent: #93b4ff;
-        --accent-soft: #172554;
-        --green: #86efac;
-        --green-soft: #10291e;
-        --amber: #fcd34d;
-        --amber-soft: #2b2411;
-        --red: #fca5a5;
-        --red-soft: #2d1719;
-      }
-      .chip { stroke: #3730a3; }
-      .allow-bg { stroke: #166534; }
-      .ask-bg { stroke: #854d0e; }
-      .deny-bg { stroke: #991b1b; }
-    }
+    #dsh-flow text{font-family:Inter,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC','Source Han Sans SC',Arial,sans-serif;}
+    #dsh-flow .mono{font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,'Liberation Mono','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',monospace;}
+    #dsh-flow .t1{fill:#f2f5fb;font-weight:700;} #dsh-flow .t2{fill:#d6deec;fill-opacity:.82;} #dsh-flow .t3{fill:#94a0b6;fill-opacity:.85;}
+    #dsh-flow .label{fill:#f25a5a;font-size:12px;font-weight:700;} #dsh-flow .chip-text{font-size:11.5px;font-weight:600;text-anchor:middle;} #dsh-flow .branch-note{fill:#f7ad31;font-size:11.5px;font-weight:600;text-anchor:end;}
+    #dsh-flow .panel{fill:#ffffff;fill-opacity:.045;stroke:#ffffff;stroke-opacity:.10;stroke-width:1;} #dsh-flow .soft{fill:#ffffff;fill-opacity:.03;stroke:#ffffff;stroke-opacity:.07;stroke-width:1;}
+    #dsh-flow .icon-box{fill:url(#dsh-icon-bg);stroke:#f25a5a;stroke-opacity:.28;stroke-width:1;} #dsh-flow .icon{fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;} #dsh-flow .chip{fill:url(#dsh-chip-bg);stroke:#f25a5a;stroke-opacity:.35;stroke-width:1;}
+    #dsh-flow .allow-box{fill:#22c55e;fill-opacity:.13;stroke:#4ed17e;stroke-opacity:.35;stroke-width:1;} #dsh-flow .ask-box{fill:#f59e0b;fill-opacity:.13;stroke:#f59e0b;stroke-opacity:.38;stroke-width:1;} #dsh-flow .deny-box{fill:#f25a5a;fill-opacity:.13;stroke:#f25a5a;stroke-opacity:.38;stroke-width:1;}
+    #dsh-flow .arrow{fill:none;stroke:#f25a5a;stroke-opacity:.8;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;marker-end:url(#dsh-arrow-red);} #dsh-flow .short-arrow{fill:none;stroke:#f7ad31;stroke-opacity:.9;stroke-width:1.5;stroke-dasharray:4 3;marker-end:url(#dsh-arrow-amber);}
   </style>
 
-  <rect width="1180" height="720" class="bg"/>
-  <rect width="1180" height="720" fill="url(#grid)"/>
-  <circle cx="1080" cy="40" r="250" fill="url(#glow)"/>
-  <circle cx="70" cy="700" r="240" fill="url(#glowViolet)"/>
+  <!-- 背景与标题 -->
+  <rect width="1180" height="720" fill="url(#dsh-bg)"/><circle cx="1014.8" cy="0" r="330" fill="url(#dsh-glow-red)"/><circle cx="0" cy="720" r="300" fill="url(#dsh-glow-amber)"/><rect width="1180" height="720" fill="url(#dsh-grid)"/><rect width="1180" height="3" fill="url(#dsh-top)" opacity=".9"/>
+  <text x="56" y="48" font-size="12.5" font-weight="700" letter-spacing="2" fill="url(#dsh-accent)">DSH 插件 · 下发前判定</text>
+  <text x="56" y="86" font-size="31" class="t1">一次工具调用，三道守卫按序检查</text><text x="56" y="120" font-size="15" class="t3">守卫按固定顺序短路推进，权限预设决定最终结论。</text>
+  <rect x="934" y="42" width="122" height="30" rx="15" class="chip"/><circle cx="958" cy="57" r="3.5" fill="#f25a5a"/><text x="969" y="61.5" font-size="12.5" font-weight="600" fill="#f25a5a">按序 + 短路</text>
+  <rect x="1072" y="34" width="52" height="52" rx="16" class="icon-box"/><use href="#dsh-ic-shield-check" xlink:href="#dsh-ic-shield-check" x="1086" y="48" width="24" height="24" class="icon" stroke="#f25a5a"/>
+  <text x="550" y="145" text-anchor="middle" class="label" letter-spacing="1.6">守卫组</text>
 
-  <rect x="48" y="34" width="66" height="66" rx="18" class="panel"/>
-  <use href="#i-shield" x="69" y="55" width="24" height="24" class="icon"/>
+  <!-- 顺序检查与短路汇流 -->
+  <path d="M304 196H338" class="arrow"/><path d="M550 288V310" class="arrow"/><path d="M550 440V462" class="arrow"/>
+  <path d="M762 567H788V191H816" class="arrow"/><path d="M762 263H788" class="short-arrow"/><path d="M762 415H788" class="short-arrow"/>
 
-  <text x="136" y="61" class="eyebrow">DSH 插件 · 下发前守卫</text>
-  <text x="136" y="91" class="title">工具调用离开 dsh 之前</text>
-  <text x="980" y="72" text-anchor="middle" class="eyebrow">3 道守卫 → 1 个结论</text>
+  <!-- 左栏：工具调用 -->
+  <g transform="translate(56 160)">
+    <rect width="246" height="430" rx="18" class="panel"/><rect x="20" y="16" width="40" height="40" rx="12" class="icon-box"/><use href="#dsh-ic-terminal" xlink:href="#dsh-ic-terminal" x="29.5" y="25.5" width="21" height="21" class="icon" stroke="#f25a5a"/><text x="74" y="42" font-size="16.5" class="t1">工具调用</text><text x="20" y="77" class="label" letter-spacing="1.6">输入面</text>
+    <g transform="translate(20 90)"><rect width="206" height="54" rx="12" class="soft"/><rect x="12" y="11" width="32" height="32" rx="10" class="icon-box"/><use href="#dsh-ic-terminal" xlink:href="#dsh-ic-terminal" x="19" y="18" width="18" height="18" class="icon" stroke="#f25a5a"/><text x="56" y="22" font-size="13.5" class="mono" fill="#f25a5a">bash / pwsh</text><text x="56" y="40" font-size="12" class="t3">命令文本</text></g>
+    <g transform="translate(20 154)"><rect width="206" height="54" rx="12" class="soft"/><rect x="12" y="11" width="32" height="32" rx="10" class="icon-box"/><use href="#dsh-ic-file" xlink:href="#dsh-ic-file" x="19" y="18" width="18" height="18" class="icon" stroke="#f25a5a"/><text x="56" y="22" font-size="13.5" class="mono" fill="#f25a5a">edit / write</text><text x="56" y="40" font-size="12" class="t3">文件目标</text></g>
+    <g transform="translate(20 218)"><rect width="206" height="54" rx="12" class="soft"/><rect x="12" y="11" width="32" height="32" rx="10" class="icon-box"/><use href="#dsh-ic-split" xlink:href="#dsh-ic-split" x="19" y="18" width="18" height="18" class="icon" stroke="#f25a5a"/><text x="56" y="22" font-size="13.5" class="mono" fill="#f25a5a">apply_patch</text><text x="56" y="40" font-size="12" class="t3">逐操作目标</text></g>
+    <g transform="translate(20 282)"><rect width="206" height="54" rx="12" class="soft"/><rect x="12" y="11" width="32" height="32" rx="10" class="icon-box"/><use href="#dsh-ic-plug" xlink:href="#dsh-ic-plug" x="19" y="18" width="18" height="18" class="icon" stroke="#f25a5a"/><text x="56" y="22" font-size="13.5" class="mono" fill="#f25a5a">MCP 工具</text><text x="56" y="40" font-size="12" class="t3">命令与编辑面</text></g>
+    <path d="M20 352H226" fill="none" stroke="#ffffff" stroke-opacity=".08"/><text x="20" y="375" font-size="12.3" class="t3">terminal_send 的 text<tspan x="20" dy="20"> 并入命令面。</tspan></text>
+  </g>
 
-  <rect x="48" y="154" width="250" height="424" rx="20" class="panel"/>
-  <rect x="70" y="176" width="42" height="42" rx="12" class="icon-box"/>
-  <use href="#i-terminal" x="80" y="186" width="22" height="22" class="icon"/>
-  <text x="124" y="204" class="card-title">工具调用</text>
-  <text x="72" y="242" class="eyebrow">输入面</text>
+  <!-- 第一守卫：危险命令面 -->
+  <g transform="translate(340 160)">
+    <rect width="420" height="126" rx="18" class="panel"/><circle cx="32" cy="36" r="14" fill="url(#dsh-number)"/><text x="32" y="41" text-anchor="middle" font-size="14" font-weight="700" fill="#0b0d12">1</text>
+    <rect x="58" y="18" width="36" height="36" rx="11" class="icon-box"/><use href="#dsh-ic-terminal" xlink:href="#dsh-ic-terminal" x="66" y="26" width="20" height="20" class="icon" stroke="#f25a5a"/><text x="108" y="42" font-size="16.5" class="t1">危险命令面</text><text x="20" y="70" font-size="13.2" class="t2">逐段扫描；整串里出现 deny 即按 deny</text>
+    <rect x="20" y="91" width="96" height="24" rx="12" class="chip"/><text x="68" y="107" class="chip-text" fill="#f25a5a">23 条规则键</text><rect x="124" y="91" width="88" height="24" rx="12" class="chip"/><text x="168" y="107" class="chip-text" fill="#f25a5a">严重度择优</text><text x="398" y="107" class="branch-note">bash 命中 → 写闸不再评</text>
+  </g>
 
-  <rect x="70" y="260" width="206" height="72" rx="14" class="panel-soft"/>
-  <circle cx="96" cy="296" r="17" class="icon-box"/>
-  <use href="#i-command" x="85" y="285" width="22" height="22" class="icon"/>
-  <text x="124" y="292" class="mono">bash / pwsh</text>
-  <text x="124" y="314" class="small">命令文本</text>
+  <!-- 第二守卫：密钥路径闸 -->
+  <g transform="translate(340 312)">
+    <rect width="420" height="126" rx="18" class="panel"/><circle cx="32" cy="36" r="14" fill="url(#dsh-number)"/><text x="32" y="41" text-anchor="middle" font-size="14" font-weight="700" fill="#0b0d12">2</text>
+    <rect x="58" y="18" width="36" height="36" rx="11" class="icon-box"/><use href="#dsh-ic-key" xlink:href="#dsh-ic-key" x="66" y="26" width="20" height="20" class="icon" stroke="#f25a5a"/><text x="108" y="42" font-size="16.5" class="t1">密钥路径闸</text><text x="20" y="70" font-size="13.2" class="t2">写面无条件拒绝；读取面按档位表</text>
+    <rect x="20" y="91" width="96" height="24" rx="12" class="chip"/><text x="68" y="107" class="chip-text" fill="#f25a5a">secretPath</text><rect x="124" y="91" width="112" height="24" rx="12" class="chip"/><text x="180" y="107" class="chip-text" fill="#f25a5a">opaqueTarget</text><text x="398" y="107" class="branch-note">密钥拒绝 → 事实门短路</text>
+  </g>
 
-  <rect x="70" y="346" width="206" height="72" rx="14" class="panel-soft"/>
-  <circle cx="96" cy="382" r="17" class="icon-box"/>
-  <use href="#i-file" x="85" y="371" width="22" height="22" class="icon"/>
-  <text x="124" y="378" class="mono">edit / write</text>
-  <text x="124" y="400" class="small">文件目标</text>
+  <!-- 第三守卫：首次编辑事实门 -->
+  <g transform="translate(340 464)">
+    <rect width="420" height="126" rx="18" class="panel"/><circle cx="32" cy="36" r="14" fill="url(#dsh-number)"/><text x="32" y="41" text-anchor="middle" font-size="14" font-weight="700" fill="#0b0d12">3</text>
+    <rect x="58" y="18" width="36" height="36" rx="11" class="icon-box"/><use href="#dsh-ic-file-search" xlink:href="#dsh-ic-file-search" x="66" y="26" width="20" height="20" class="icon" stroke="#f25a5a"/><text x="108" y="42" font-size="16.5" class="t1">首次编辑事实门</text><text x="20" y="70" font-size="13.2" class="t2">read → refs → 分层探查；逐目标四态</text>
+    <rect x="20" y="91" width="62" height="24" rx="12" class="allow-box"/><text x="51" y="107" class="chip-text" fill="#4ed17e">allow</text><rect x="90" y="91" width="62" height="24" rx="12" class="ask-box"/><text x="121" y="107" class="chip-text" fill="#f7ad31">quota</text><rect x="160" y="91" width="54" height="24" rx="12" class="deny-box"/><text x="187" y="107" class="chip-text" fill="#f25a5a">deny</text><rect x="222" y="91" width="114" height="24" rx="12" class="ask-box"/><text x="279" y="107" class="chip-text" fill="#f7ad31">indeterminate</text>
+  </g>
 
-  <rect x="70" y="432" width="206" height="72" rx="14" class="panel-soft"/>
-  <circle cx="96" cy="468" r="17" class="icon-box"/>
-  <use href="#i-patch" x="85" y="457" width="22" height="22" class="icon"/>
-  <text x="124" y="464" class="mono">apply_patch</text>
-  <text x="124" y="486" class="small">逐操作目标检查</text>
+  <!-- 右栏：结论 -->
+  <g transform="translate(818 160)">
+    <rect width="306" height="430" rx="18" class="panel"/><text x="20" y="36" class="label" letter-spacing="1.6">结论</text>
+    <g transform="translate(18 52)"><rect width="270" height="78" rx="13" class="allow-box"/><use href="#dsh-ic-check" xlink:href="#dsh-ic-check" x="20" y="29" width="20" height="20" class="icon" stroke="#4ed17e"/><text x="60" y="34" font-size="16" font-weight="700" fill="#4ed17e">放行</text><text x="60" y="55" font-size="12.6" class="t3">调用继续正常执行。</text></g>
+    <g transform="translate(18 140)"><rect width="270" height="78" rx="13" class="ask-box"/><use href="#dsh-ic-help" xlink:href="#dsh-ic-help" x="20" y="29" width="20" height="20" class="icon" stroke="#f7ad31"/><text x="60" y="34" font-size="16" font-weight="700" fill="#f7ad31">询问</text><text x="60" y="55" font-size="12.6" class="t3">走宿主审批通道。</text></g>
+    <g transform="translate(18 228)"><rect width="270" height="78" rx="13" class="deny-box"/><use href="#dsh-ic-x" xlink:href="#dsh-ic-x" x="20" y="29" width="20" height="20" class="icon" stroke="#f25a5a"/><text x="60" y="34" font-size="16" font-weight="700" fill="#f25a5a">拒绝</text><text x="60" y="55" font-size="12.6" class="t3">给出理由与可执行出路。</text></g>
+    <text x="153" y="333" text-anchor="middle" font-size="12" class="t3">问不了时 ask 折成 deny。</text>
+    <rect x="18" y="350" width="270" height="60" rx="12" class="soft"/><text x="32" y="373" font-size="12.8" font-weight="600" class="t2">权限预设会改变结论</text><text x="32" y="393" font-size="12" class="t3">同一条规则可能放行、询问或拒绝</text>
+  </g>
 
-  <text x="72" y="536" class="small">MCP 命令与编辑工具</text>
-  <text x="72" y="555" class="small">走同一套守卫入口。</text>
+  <!-- 独立后置说明，不接入下发前判定流程 -->
+  <rect x="56" y="604" width="1068" height="40" rx="12" class="soft"/><rect x="68" y="612" width="24" height="24" rx="7" class="icon-box"/><use href="#dsh-ic-history" xlink:href="#dsh-ic-history" x="73" y="617" width="14" height="14" class="icon" stroke="#f25a5a"/><text x="104" y="629" font-size="13" class="t2">独立一面：只读检视发现的引用证据随读取结果交付（post-execute）。</text>
 
-  <text x="550" y="140" text-anchor="middle" class="eyebrow">守卫组</text>
-  <path d="M298 356H350" class="arrow"/>
-
-  <rect x="350" y="154" width="400" height="120" rx="18" class="panel"/>
-  <text x="374" y="184" class="number">01</text>
-  <circle cx="420" cy="198" r="20" class="icon-box"/>
-  <use href="#i-command" x="409" y="187" width="22" height="22" class="icon"/>
-  <text x="454" y="205" class="card-title">危险命令</text>
-  <text x="374" y="238" class="muted">钩子绕过 · 删除 · 下载即执行</text>
-  <rect x="374" y="248" width="132" height="20" rx="10" class="chip"/>
-  <text x="440" y="262" text-anchor="middle" class="chip-text">按权限预设</text>
-
-  <rect x="350" y="296" width="400" height="120" rx="18" class="panel"/>
-  <text x="374" y="326" class="number">02</text>
-  <circle cx="420" cy="340" r="20" class="icon-box"/>
-  <use href="#i-key" x="409" y="329" width="22" height="22" class="icon"/>
-  <text x="454" y="347" class="card-title">密钥路径</text>
-  <text x="374" y="380" class="muted">凭据、私钥与无法安全判定的目标</text>
-  <rect x="374" y="390" width="70" height="20" rx="10" class="chip"/>
-  <text x="409" y="404" text-anchor="middle" class="chip-text">拒绝</text>
-
-  <rect x="350" y="438" width="400" height="120" rx="18" class="panel"/>
-  <text x="374" y="468" class="number">03</text>
-  <circle cx="420" cy="482" r="20" class="icon-box"/>
-  <use href="#i-search" x="409" y="471" width="22" height="22" class="icon"/>
-  <text x="454" y="489" class="card-title">首次编辑事实门</text>
-  <text x="374" y="522" class="muted">读取 + 引用 + 按风险补层证据</text>
-  <rect x="374" y="532" width="106" height="20" rx="10" class="chip"/>
-  <text x="427" y="546" text-anchor="middle" class="chip-text">行动清单</text>
-
-  <text x="785" y="338" text-anchor="middle" class="eyebrow">汇总</text>
-  <path d="M750 356H820" class="arrow"/>
-
-  <rect x="820" y="154" width="312" height="424" rx="20" class="panel"/>
-  <text x="844" y="190" class="eyebrow">最终结论</text>
-  <text x="844" y="220" class="card-title">只给一个结果</text>
-
-  <rect x="840" y="242" width="272" height="88" rx="15" class="allow-bg"/>
-  <circle cx="870" cy="270" r="15" fill="#dcfce7"/>
-  <use href="#i-check" x="861" y="261" width="18" height="18" class="allow"/>
-  <text x="896" y="276" class="card-title allow-text">放行</text>
-  <text x="860" y="308" class="muted">调用继续正常执行。</text>
-
-  <rect x="840" y="344" width="272" height="88" rx="15" class="ask-bg"/>
-  <circle cx="870" cy="372" r="15" fill="#fef3c7"/>
-  <use href="#i-help" x="861" y="363" width="18" height="18" class="ask"/>
-  <text x="896" y="378" class="card-title ask-text">询问</text>
-  <text x="860" y="410" class="muted">需要用户批准。</text>
-
-  <rect x="840" y="446" width="272" height="88" rx="15" class="deny-bg"/>
-  <circle cx="870" cy="474" r="15" fill="#fee2e2"/>
-  <use href="#i-x" x="861" y="465" width="18" height="18" class="deny"/>
-  <text x="896" y="480" class="card-title deny-text">拒绝</text>
-  <text x="860" y="512" class="muted">给出理由与具体出路。</text>
-
-  <text x="976" y="558" text-anchor="middle" class="small">同一命令里出现 deny 时，整串按拒绝处理。</text>
-
-  <rect x="48" y="616" width="1084" height="72" rx="18" class="panel"/>
-  <circle cx="82" cy="652" r="18" class="icon-box"/>
-  <use href="#i-sliders" x="71" y="641" width="22" height="22" class="icon"/>
-  <text x="116" y="647" class="card-title">权限预设会改变结论</text>
-  <text x="116" y="672" class="muted">同一条规则可能放行、询问或拒绝；完整矩阵与沙箱边界见 README。</text>
+  <!-- 底部总结 -->
+  <rect x="56" y="656" width="1068" height="40" rx="14" class="soft"/><rect x="68" y="664" width="3" height="24" rx="1.5" fill="url(#dsh-accent)"/><text x="83" y="681" font-size="13.5" class="t2">每次拒绝都附理由与出路；同一命令串内出现 deny 时整串按拒绝处理。</text>
 </svg>

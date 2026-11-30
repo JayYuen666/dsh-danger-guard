@@ -10,8 +10,8 @@ catalogs:
       specifier: 0.8.1
       version: 0.8.1
     '@jayyuen66/dsh-plugin-shared':
-      specifier: ^0.3.1
-      version: 0.3.1
+      specifier: ^0.3.2
+      version: 0.3.2
     '@types/node':
       specifier: 26.6.11
       version: 26.6.11
@@ -45,6 +45,12 @@ catalogs:
     oxlint-tsgolint:
       specifier: 7.0.2009
       version: 7.0.2009
+    react:
+      specifier: 19.3.1
+      version: 19.3.1
+    react-dom:
+      specifier: 19.3.1
+      version: 19.3.1
     rolldown:
       specifier: 1.3.4
       version: 1.3.4
@@ -116,7 +122,7 @@ importers:
     dependencies:
       '@jayyuen66/dsh-plugin-shared':
         specifier: 'catalog:'
-        version: 0.3.1(35ca48c2ffe721afe3c71fd9f1ef3d14)
+        version: 0.3.2(35ca48c2ffe721afe3c71fd9f1ef3d14)
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -281,10 +287,10 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2009
       react:
-        specifier: ^19.3.1
+        specifier: 'catalog:'
         version: 19.3.1
       react-dom:
-        specifier: ^19.3.1
+        specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
       rolldown:
         specifier: 'catalog:'
@@ -699,8 +705,8 @@ packages:
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
 
-  '@jayyuen66/dsh-plugin-shared@0.3.1':
-    resolution: {integrity: sha512-3SDU0vy1X7HQxzxXs7pES4gZYK0YAmH7C84DManE5jZvZwsQmYOKlEykAifAkNxLyDmYeClhfMt4+HrPsGUSQQ==}
+  '@jayyuen66/dsh-plugin-shared@0.3.2':
+    resolution: {integrity: sha512-NfczQiTbaLlksZYIqFJVCvzUbzGkB+oggyhZRk/WVkyA8l7dxwDYIcC3m0MEp7na7x6Nfxo71b4HO1OuTceScA==}
     engines: {dsh: ^0.2.3-alpha.3, node: ^24.22.3 || >=26.13.1}
     peerDependencies:
       '@deepseek-ai/cordis': 4.2.0-alpha.2
@@ -2344,7 +2350,7 @@ snapshots:
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
-  '@jayyuen66/dsh-plugin-shared@0.3.1(35ca48c2ffe721afe3c71fd9f1ef3d14)':
+  '@jayyuen66/dsh-plugin-shared@0.3.2(35ca48c2ffe721afe3c71fd9f1ef3d14)':
     dependencies:
       '@deepseek-ai/dsh-fs-patch': 0.2.3-alpha.3(@deepseek-ai/cordis@4.2.0-alpha.2)
       '@deepseek-ai/dsh-output-retention': 0.2.3-alpha.3(@deepseek-ai/cordis@4.2.0-alpha.2)

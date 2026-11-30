@@ -1,305 +1,175 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="720" viewBox="0 0 1180 720" role="img" aria-labelledby="title desc" font-family="Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
-  <title id="title">首次编辑证据分级</title>
-  <desc id="desc">本会话第一次编辑代码文件时，先选择低、中、高风险证据档，再由一次证据检查决定放行、拒绝或询问。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" id="dsh-fact-gate" width="1180" height="720" viewBox="0 0 1180 720" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="dsh-title" aria-describedby="dsh-desc" xml:lang="zh-CN" font-family="Inter, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', Arial, sans-serif" font-size="14" fill="#dce3ee">
+  <title id="dsh-title">DSH 插件 · 事实门：证据要求跟着写入风险走</title>
+  <desc id="dsh-desc">保守分级：取不到信息一律升档。低、中、高风险逐级增加读取、引用及分层探查的证据要求，各项按适用条件执行。下方说明豁免、守卫、配额规则及配置常量。</desc>
+
   <defs>
-    <linearGradient id="bgLight" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#eef4ff"/>
-      <stop offset="0.55" stop-color="#f8fafc"/>
-      <stop offset="1" stop-color="#eef2f7"/>
+    <linearGradient id="dsh-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#181014"/><stop offset="100%" stop-color="#0c0a12"/>
     </linearGradient>
-    <linearGradient id="bgDark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#070b16"/>
-      <stop offset="0.55" stop-color="#0b1220"/>
-      <stop offset="1" stop-color="#111827"/>
+    <linearGradient id="dsh-accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ff777b"/><stop offset="100%" stop-color="#ffc36b"/>
     </linearGradient>
-    <radialGradient id="glow">
-      <stop offset="0" stop-color="#658eff" stop-opacity=".22"/>
-      <stop offset="1" stop-color="#658eff" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="glowViolet">
-      <stop offset="0" stop-color="#8b5cf6" stop-opacity=".16"/>
-      <stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="iconLight" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#eef4ff"/>
-      <stop offset="1" stop-color="#e0e7ff"/>
-    </linearGradient>
-    <linearGradient id="iconDark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#172554"/>
-      <stop offset="1" stop-color="#1e1b4b"/>
-    </linearGradient>
-    <linearGradient id="evidenceLight" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="1" stop-color="#f8fafc"/>
-    </linearGradient>
-    <linearGradient id="evidenceDark" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#0d1424"/>
-      <stop offset="1" stop-color="#111827"/>
-    </linearGradient>
-    <linearGradient id="lowIconLight" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#eff6ff"/>
-      <stop offset="1" stop-color="#dbeafe"/>
-    </linearGradient>
-    <linearGradient id="lowIconDark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#172554"/>
-      <stop offset="1" stop-color="#0c2d48"/>
-    </linearGradient>
-    <linearGradient id="midIconLight" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#fffbeb"/>
-      <stop offset="1" stop-color="#fef3c7"/>
-    </linearGradient>
-    <linearGradient id="midIconDark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#422006"/>
-      <stop offset="1" stop-color="#2b2411"/>
-    </linearGradient>
-    <linearGradient id="highIconLight" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#fef2f2"/>
-      <stop offset="1" stop-color="#fee2e2"/>
-    </linearGradient>
-    <linearGradient id="highIconDark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#450a0a"/>
-      <stop offset="1" stop-color="#2d1719"/>
-    </linearGradient>
-    <linearGradient id="allowLight" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#ecfdf5"/>
-      <stop offset="1" stop-color="#f0fdf4"/>
-    </linearGradient>
-    <linearGradient id="allowDark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#10291e"/>
-      <stop offset="1" stop-color="#0f241d"/>
-    </linearGradient>
-    <linearGradient id="askLight" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#fffbeb"/>
-      <stop offset="1" stop-color="#fef3c7"/>
-    </linearGradient>
-    <linearGradient id="askDark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2b2411"/>
-      <stop offset="1" stop-color="#241d0d"/>
-    </linearGradient>
-    <linearGradient id="denyLight" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#fef2f2"/>
-      <stop offset="1" stop-color="#fee2e2"/>
-    </linearGradient>
-    <linearGradient id="denyDark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2d1719"/>
-      <stop offset="1" stop-color="#261214"/>
-    </linearGradient>
-    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#94a3b8" stroke-opacity=".12" stroke-width="1"/>
+    <pattern id="dsh-grid" width="34" height="34" patternUnits="userSpaceOnUse">
+      <path d="M.5 34V.5H34" fill="none" stroke="#ffffff" stroke-opacity=".045" stroke-width="1"/>
     </pattern>
-    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
-      <feDropShadow dx="0" dy="12" stdDeviation="18" flood-color="#0f172a" flood-opacity=".09"/>
-    </filter>
-    <filter id="shadowAllow" x="-30%" y="-30%" width="160%" height="170%">
-      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#22c55e" flood-opacity=".14"/>
-    </filter>
-    <filter id="shadowAsk" x="-30%" y="-30%" width="160%" height="170%">
-      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#f59e0b" flood-opacity=".14"/>
-    </filter>
-    <filter id="shadowDeny" x="-30%" y="-30%" width="160%" height="170%">
-      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#ef4444" flood-opacity=".14"/>
-    </filter>
-    <marker id="head" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto">
-      <path d="M0,0 L8,4 L0,8 z" fill="#94a3b8"/>
-    </marker>
-    <symbol id="i-file" viewBox="0 0 24 24">
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-      <path d="M14 2v6h6M8 13h8M8 17h6"/>
-    </symbol>
-    <symbol id="i-search" viewBox="0 0 24 24">
-      <circle cx="11" cy="11" r="7"/>
-      <path d="m20 20-4-4"/>
-    </symbol>
-    <symbol id="i-layers" viewBox="0 0 24 24">
-      <path d="m12 2 9 5-9 5-9-5 9-5z"/>
-      <path d="m3 12 9 5 9-5M3 17l9 5 9-5"/>
-    </symbol>
-    <symbol id="i-check" viewBox="0 0 24 24">
-      <path d="m5 12 4 4L19 6"/>
-    </symbol>
-    <symbol id="i-x" viewBox="0 0 24 24">
-      <path d="M6 6l12 12M18 6 6 18"/>
-    </symbol>
-    <symbol id="i-help" viewBox="0 0 24 24">
-      <circle cx="12" cy="12" r="9"/>
-      <path d="M9.5 9a2.5 2.5 0 1 1 4.2 1.8c-1 .7-1.7 1.2-1.7 2.7M12 17h.01"/>
-    </symbol>
-    <symbol id="i-plus" viewBox="0 0 24 24">
-      <path d="M12 5v14M5 12h14"/>
-    </symbol>
   </defs>
+
   <style>
-    :root {
-      --text: #0f172a;
-      --muted: #64748b;
-      --panel: #ffffff;
-      --panel-soft: #f8fafc;
-      --border: #dbe3ee;
-      --accent: #4f6fd8;
-      --accent-soft: #eef4ff;
-      --blue: #2563eb;
-      --blue-soft: #eff6ff;
-      --amber: #a16207;
-      --amber-soft: #fffbeb;
-      --red: #b91c1c;
-      --red-soft: #fef2f2;
-      --green: #15803d;
-      --green-soft: #ecfdf5;
-    }
-    .bg { fill: url(#bgLight); }
-    .title { fill: var(--text); font-size: 30px; font-weight: 720; letter-spacing: -.6px; }
-    .eyebrow { fill: var(--accent); font-size: 12px; font-weight: 750; letter-spacing: 1.6px; }
-    .panel { fill: var(--panel); stroke: var(--border); stroke-width: 1.2; filter: url(#shadow); }
-    .panel-soft { fill: var(--panel-soft); stroke: var(--border); stroke-width: 1.2; }
-    .card-title { fill: var(--text); font-size: 20px; font-weight: 720; }
-    .body { fill: var(--text); font-size: 15px; font-weight: 600; }
-    .muted { fill: var(--muted); font-size: 14px; }
-    .number { fill: var(--accent); font-size: 13px; font-weight: 800; letter-spacing: 1px; }
-    .icon-box { fill: url(#iconLight); }
-    .icon { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-    .rail { stroke: #658eff; stroke-width: 2.2; fill: none; }
-    .rail-dot { fill: #658eff; }
-    .chevron { fill: none; stroke: #658eff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-    .arrow { stroke: #94a3b8; stroke-width: 2; fill: none; marker-end: url(#head); }
-    .low-icon { fill: url(#lowIconLight); }
-    .mid-icon { fill: url(#midIconLight); }
-    .high-icon { fill: url(#highIconLight); }
-    .low { fill: none; stroke: var(--blue); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-    .mid { fill: none; stroke: var(--amber); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-    .high { fill: none; stroke: var(--red); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-    .low-dot { fill: var(--blue); }
-    .mid-dot { fill: var(--amber); }
-    .high-dot { fill: var(--red); }
-    .evidence { fill: url(#evidenceLight); stroke: var(--border); }
-    .allow-bg { fill: url(#allowLight); stroke: #bbf7d0; filter: url(#shadowAllow); }
-    .deny-bg { fill: url(#denyLight); stroke: #fecaca; filter: url(#shadowDeny); }
-    .ask-bg { fill: url(#askLight); stroke: #fde68a; filter: url(#shadowAsk); }
-    .allow { fill: none; stroke: var(--green); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-    .deny { fill: none; stroke: var(--red); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-    .ask { fill: none; stroke: var(--amber); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-    .allow-text { fill: var(--green); }
-    .deny-text { fill: var(--red); }
-    .ask-text { fill: var(--amber); }
-    @media (prefers-color-scheme: dark) {
-      .bg { fill: url(#bgDark); }
-      .icon-box { fill: url(#iconDark); }
-      .low-icon { fill: url(#lowIconDark); }
-      .mid-icon { fill: url(#midIconDark); }
-      .high-icon { fill: url(#highIconDark); }
-      .evidence { fill: url(#evidenceDark); }
-      .allow-bg { fill: url(#allowDark); stroke: #166534; }
-      .deny-bg { fill: url(#denyDark); stroke: #991b1b; }
-      .ask-bg { fill: url(#askDark); stroke: #854d0e; }
-      :root {
-        --text: #f8fafc;
-        --muted: #94a3b8;
-        --panel: #111827;
-        --panel-soft: #0d1424;
-        --border: #29364f;
-        --accent: #93b4ff;
-        --accent-soft: #172554;
-        --blue: #93c5fd;
-        --blue-soft: #0c2d48;
-        --amber: #fcd34d;
-        --amber-soft: #2b2411;
-        --red: #fca5a5;
-        --red-soft: #2d1719;
-        --green: #86efac;
-        --green-soft: #10291e;
-      }
-      .allow-bg { stroke: #166534; }
-      .deny-bg { stroke: #991b1b; }
-      .ask-bg { stroke: #854d0e; }
-    }
+    #dsh-fact-gate .title { fill:#f2f5fb; font-weight:700; }
+    #dsh-fact-gate .muted { fill:#b1bbcc; }
+    #dsh-fact-gate .low { color:#65da99; }
+    #dsh-fact-gate .mid { color:#ffc36b; }
+    #dsh-fact-gate .high { color:#ff8285; }
+    #dsh-fact-gate .panel { fill:#211a22; stroke:#453a45; stroke-width:1; }
+    #dsh-fact-gate .high-panel { fill:#261a20; stroke:#bd6268; stroke-width:1.2; }
+    #dsh-fact-gate .tint { fill:currentColor; fill-opacity:.10; stroke:currentColor; stroke-opacity:.40; stroke-width:1; }
+    #dsh-fact-gate .tone { fill:currentColor; }
+    #dsh-fact-gate .label { fill:currentColor; font-size:13px; font-weight:700; }
+    #dsh-fact-gate .icon { fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+    #dsh-fact-gate .chip text { fill:currentColor; font-size:12px; font-weight:600; text-anchor:middle; }
+    #dsh-fact-gate .rule { fill:none; stroke:#ffffff; stroke-opacity:.10; stroke-width:1; }
   </style>
 
-  <rect width="1180" height="720" class="bg"/>
-  <rect width="1180" height="720" fill="url(#grid)"/>
-  <circle cx="1080" cy="40" r="250" fill="url(#glow)"/>
-  <circle cx="70" cy="700" r="240" fill="url(#glowViolet)"/>
+  <!-- Background -->
+  <rect width="1180" height="720" fill="url(#dsh-bg)"/>
+  <rect width="1180" height="720" fill="url(#dsh-grid)"/>
+  <rect width="1180" height="3" fill="url(#dsh-accent)"/>
 
-  <rect x="48" y="34" width="66" height="66" rx="18" class="panel"/>
-  <use href="#i-search" x="69" y="55" width="24" height="24" class="icon"/>
+  <!-- Header -->
+  <text x="56" y="48" font-size="13" font-weight="700" fill="#ffad87">DSH 插件 · 事实门</text>
+  <text x="56" y="86" font-size="31" class="title">证据要求跟着写入风险走</text>
+  <text x="56" y="120" font-size="15" class="muted">保守分级：取不到信息一律升档。</text>
+  <g class="high">
+    <rect x="920" y="42" width="136" height="30" rx="15" class="tint"/>
+    <circle cx="936" cy="57" r="3.5" fill="currentColor"/>
+    <text x="949" y="62" font-size="13" font-weight="600" class="tone">配额不免除读取</text>
+    <rect x="1072" y="34" width="52" height="52" rx="14" class="tint"/>
+    <g class="icon" transform="translate(1086 48)">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z M14 2v6h6 M13.3 15.8l1.7 1.7"/>
+      <circle cx="11.5" cy="14" r="2.5"/>
+    </g>
+  </g>
 
-  <text x="136" y="61" class="eyebrow">DSH 插件 · 首次编辑事实门</text>
-  <text x="136" y="91" class="title">先取证，再修改</text>
-  <text x="980" y="72" text-anchor="middle" class="eyebrow">风险 → 证据 → 结论</text>
+  <!-- Low risk -->
+  <g class="low" transform="translate(56 226)">
+    <rect width="340" height="244" rx="16" class="panel"/>
+    <rect x="20" y="20" width="38" height="38" rx="10" class="tint"/>
+    <g class="icon" transform="translate(29 29) scale(.8333)">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z M14 2v6h6"/>
+    </g>
+    <text x="72" y="34" class="label">低风险</text>
+    <text x="72" y="54" font-size="17" class="title">小型编辑</text>
+    <g fill="currentColor">
+      <circle cx="22" cy="88" r="2.4"/><circle cx="22" cy="112" r="2.4"/><circle cx="22" cy="136" r="2.4"/>
+    </g>
+    <text x="36" y="93">edit 合计 ≤ 200 字符</text>
+    <text x="36" y="117">不触签名关键词</text>
+    <text x="36" y="141">不是高风险路径</text>
+    <path d="M22 156.5H318" class="rule"/>
+    <text x="22" y="176" class="label">证据要求（按条件）</text>
+    <g class="chip low" transform="translate(22 188)">
+      <rect width="60" height="26" rx="13" class="tint"/><text x="30" y="17">read</text>
+    </g>
+  </g>
 
-  <rect x="48" y="138" width="1084" height="72" rx="18" class="panel"/>
-  <rect x="68" y="154" width="40" height="40" rx="12" class="icon-box"/>
-  <use href="#i-file" x="77" y="163" width="22" height="22" class="icon"/>
-  <text x="124" y="166" class="card-title">本会话第一次修改一个代码文件</text>
-  <text x="124" y="190" class="muted">先按写入面选择证据档，再执行对应检查。</text>
-  <rect x="962" y="158" width="146" height="32" rx="16" class="panel-soft"/>
-  <text x="1035" y="179" text-anchor="middle" class="eyebrow">选择风险档</text>
+  <!-- Medium risk -->
+  <g class="mid" transform="translate(420 184)">
+    <rect width="340" height="286" rx="16" class="panel"/>
+    <rect x="20" y="20" width="38" height="38" rx="10" class="tint"/>
+    <g class="icon" transform="translate(29 29) scale(.8333)">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z M14 2v6h6 M8 13h8 M8 17h8 M8 9h2"/>
+    </g>
+    <text x="72" y="34" class="label">中风险</text>
+    <text x="72" y="54" font-size="17" class="title">其余编辑</text>
+    <g fill="currentColor"><circle cx="22" cy="88" r="2.4"/><circle cx="22" cy="112" r="2.4"/></g>
+    <text x="36" y="93">&gt; 200 字符且未被升档</text>
+    <text x="36" y="117">在项目里补引用探查</text>
+    <text x="22" y="179" font-size="13" class="muted">名单只剩严格规则时可豁免</text>
+    <path d="M22 198.5H318" class="rule"/>
+    <text x="22" y="218" class="label">证据要求（按条件）</text>
+    <g class="chip low" transform="translate(22 230)">
+      <rect width="60" height="26" rx="13" class="tint"/><text x="30" y="17">read</text>
+    </g>
+    <g class="chip mid" transform="translate(90 230)">
+      <rect width="60" height="26" rx="13" class="tint"/><text x="30" y="17">refs</text>
+    </g>
+  </g>
 
-  <path d="M582 220l8 8 8-8" class="chevron"/>
+  <!-- High risk -->
+  <g class="high" transform="translate(784 142)">
+    <rect width="340" height="328" rx="16" class="panel high-panel"/>
+    <rect x="20" y="20" width="38" height="38" rx="10" class="tint"/>
+    <g class="icon" transform="translate(29 29) scale(.8333)">
+      <path d="M10.25 4a2 2 0 0 1 3.5 0l8 14a2 2 0 0 1-1.75 3H4a2 2 0 0 1-1.75-3Z M12 9v4"/>
+      <circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/>
+    </g>
+    <text x="72" y="34" class="label">高风险</text>
+    <text x="72" y="54" font-size="17" class="title">升档写入</text>
+    <g fill="currentColor">
+      <circle cx="22" cy="88" r="2.4"/><circle cx="22" cy="112" r="2.4"/><circle cx="22" cy="136" r="2.4"/>
+      <circle cx="22" cy="160" r="2.4"/><circle cx="22" cy="184" r="2.4"/>
+    </g>
+    <text x="36" y="93">严格模式</text>
+    <text x="36" y="117">新建文件</text>
+    <text x="36" y="141">签名命中</text>
+    <text x="36" y="165">大改</text>
+    <text x="36" y="189">风险路径</text>
+    <text x="22" y="221" font-size="13" class="muted">分层探查只在目录存在时要求</text>
+    <path d="M22 240.5H318" class="rule"/>
+    <text x="22" y="260" class="label">证据要求（按条件）</text>
+    <g class="chip low" transform="translate(22 272)">
+      <rect width="60" height="26" rx="13" class="tint"/><text x="30" y="17">read</text>
+    </g>
+    <g class="chip mid" transform="translate(90 272)">
+      <rect width="60" height="26" rx="13" class="tint"/><text x="30" y="17">refs</text>
+    </g>
+    <g class="chip high" transform="translate(158 272)">
+      <rect width="124" height="26" rx="13" class="tint"/><text x="62" y="17">test/e2e/docs</text>
+    </g>
+  </g>
 
-  <rect x="48" y="240" width="332" height="230" rx="20" class="panel"/>
-  <circle cx="78" cy="274" r="4" class="low-dot"/>
-  <text x="92" y="279" class="number">TIER 01</text>
-  <circle cx="104" cy="314" r="24" class="low-icon"/>
-  <use href="#i-file" x="93" y="303" width="22" height="22" class="low"/>
-  <text x="142" y="321" class="card-title">低风险</text>
-  <text x="72" y="360" class="body">局部小改</text>
-  <text x="72" y="386" class="muted">不超过小改阈值</text>
-  <text x="72" y="408" class="muted">不触及签名或配置路径</text>
-  <rect x="72" y="426" width="284" height="30" rx="15" class="evidence"/>
-  <circle cx="92" cy="441" r="4" class="low-dot"/>
-  <text x="108" y="446" class="body">读取</text>
+  <!-- Escalation arrows -->
+  <g fill="none" stroke="#efa16e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M400 338H416 M410 333l6 5-6 5"/>
+    <path d="M764 317H780 M774 312l6 5-6 5"/>
+  </g>
+  <path d="M56 482.5H1124" fill="none" stroke="#ff8285" stroke-opacity=".32" stroke-width="1"/>
 
-  <rect x="424" y="240" width="332" height="230" rx="20" class="panel"/>
-  <circle cx="454" cy="274" r="4" class="mid-dot"/>
-  <text x="468" y="279" class="number">TIER 02</text>
-  <circle cx="480" cy="314" r="24" class="mid-icon"/>
-  <use href="#i-search" x="469" y="303" width="22" height="22" class="mid"/>
-  <text x="518" y="321" class="card-title">中风险</text>
-  <text x="448" y="360" class="body">影响面更大</text>
-  <text x="448" y="386" class="muted">超过小改阈值</text>
-  <text x="448" y="408" class="muted">没有被高档条件提升</text>
-  <rect x="448" y="426" width="284" height="30" rx="15" class="evidence"/>
-  <circle cx="468" cy="441" r="4" class="mid-dot"/>
-  <text x="484" y="446" class="body">读取 + 引用检索</text>
+  <!-- Exemptions and guards -->
+  <g class="high" transform="translate(56 500)">
+    <rect width="560" height="128" rx="16" class="panel"/>
+    <rect x="20" y="18" width="34" height="34" rx="9" class="tint"/>
+    <g class="icon" transform="translate(28 26) scale(.75)">
+      <rect x="8" y="2" width="8" height="4" rx="1"/>
+      <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2 M9 14l2 2 4-4"/>
+    </g>
+    <text x="68" y="42" font-size="16" class="title">豁免与守卫</text>
+    <g fill="currentColor"><circle cx="24" cy="63" r="2.3"/><circle cx="24" cy="86" r="2.3"/><circle cx="24" cy="109" r="2.3"/></g>
+    <text x="38" y="68" font-size="13">新建文件豁免 read 要求</text>
+    <text x="38" y="91" font-size="13">.md / .markdown / .rst / .adoc 整体跳过门</text>
+    <text x="38" y="114" font-size="13">apply_patch 逐目标过门；超 128 个目标整条拒绝</text>
+  </g>
 
-  <rect x="800" y="240" width="332" height="230" rx="20" class="panel"/>
-  <circle cx="830" cy="274" r="4" class="high-dot"/>
-  <text x="844" y="279" class="number">TIER 03</text>
-  <circle cx="856" cy="314" r="24" class="high-icon"/>
-  <use href="#i-layers" x="845" y="303" width="22" height="22" class="high"/>
-  <text x="894" y="321" class="card-title">高风险</text>
-  <text x="824" y="360" class="body">高影响改动</text>
-  <text x="824" y="386" class="muted">新建、重写、签名或配置</text>
-  <text x="824" y="408" class="muted">大小未知或严格模式</text>
-  <rect x="824" y="426" width="284" height="30" rx="15" class="evidence"/>
-  <circle cx="844" cy="441" r="4" class="high-dot"/>
-  <text x="860" y="446" class="body">读取 + 引用 + 层探查</text>
+  <!-- Quota rules -->
+  <g class="high" transform="translate(636 500)">
+    <rect width="488" height="128" rx="16" class="panel"/>
+    <rect x="20" y="18" width="34" height="34" rx="9" class="tint"/>
+    <g class="icon" transform="translate(28 26) scale(.75)">
+      <path d="M12 3v18 M7 21h10 M3 7h18 M5 7l-3 9h6z M19 7l-3 9h6z"/>
+    </g>
+    <text x="68" y="42" font-size="16" class="title">配额放行</text>
+    <g fill="currentColor"><circle cx="24" cy="63" r="2.3"/><circle cx="24" cy="86" r="2.3"/></g>
+    <text x="38" y="68" font-size="13">连续未收敛拒绝达 maxDenies（默认 2）→ 放行并附警告</text>
+    <text x="38" y="91" font-size="13">仍缺 read → 配额扣下，照常拒绝</text>
+    <g class="chip mid" transform="translate(24 96)">
+      <rect width="166" height="22" rx="11" class="tint"/><text x="83" y="15">配额放行永不免除读取</text>
+    </g>
+  </g>
 
-  <path d="M582 482l8 8 8-8" class="chevron"/>
-
-  <rect x="48" y="510" width="1084" height="130" rx="20" class="panel"/>
-  <text x="72" y="540" class="eyebrow">一次证据检查</text>
-
-  <rect x="72" y="556" width="320" height="64" rx="14" class="allow-bg"/>
-  <circle cx="102" cy="588" r="15" fill="#dcfce7"/>
-  <use href="#i-check" x="93" y="579" width="18" height="18" class="allow"/>
-  <text x="128" y="584" class="card-title allow-text">证据齐备</text>
-  <text x="128" y="606" class="muted">放行这次编辑</text>
-
-  <rect x="430" y="556" width="320" height="64" rx="14" class="deny-bg"/>
-  <circle cx="460" cy="588" r="15" fill="#fee2e2"/>
-  <use href="#i-x" x="451" y="579" width="18" height="18" class="deny"/>
-  <text x="486" y="584" class="card-title deny-text">证据缺失</text>
-  <text x="486" y="606" class="muted">拒绝并附行动清单</text>
-
-  <rect x="788" y="556" width="320" height="64" rx="14" class="ask-bg"/>
-  <circle cx="818" cy="588" r="15" fill="#fef3c7"/>
-  <use href="#i-help" x="809" y="579" width="18" height="18" class="ask"/>
-  <text x="844" y="584" class="card-title ask-text">无法判定</text>
-  <text x="844" y="606" class="muted">改为询问用户</text>
-
-  <rect x="48" y="660" width="1084" height="44" rx="14" class="panel-soft"/>
-  <circle cx="76" cy="682" r="12" class="icon-box"/>
-  <use href="#i-plus" x="67" y="673" width="18" height="18" class="icon"/>
-  <text x="100" y="687" class="body">配额放行永不免除读取。</text>
-  <text x="356" y="687" class="muted">连续未收敛拒绝达上限后，只豁免更贵的探查并给出警告。</text>
+  <!-- Constants -->
+  <g transform="translate(56 644)">
+    <rect width="1068" height="52" rx="14" class="panel"/>
+    <rect x="12" y="12" width="3" height="28" rx="1.5" fill="url(#dsh-accent)"/>
+    <text x="26" y="31" font-size="14">常量：smallEditChars 200 · bigEditChars 2000 · maxDenies 2（1–5）；缺项集合为上次真子集时计数重置。</text>
+  </g>
 </svg>

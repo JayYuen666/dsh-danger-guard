@@ -1,0 +1,214 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1180" height="720" viewBox="0 0 1180 720"
+     preserveAspectRatio="xMidYMid meet"
+     class="dsh-ix" role="img"
+     aria-labelledby="dsh-ix-title"
+     aria-describedby="dsh-ix-desc" xml:lang="zh">
+
+  <title id="dsh-ix-title">DSH PLUGIN · 集成面：入口、MCP 识别与外部依赖</title>
+  <desc id="dsh-ix-desc">入口有六类：bash/pwsh、edit/write/str_replace_editor、apply_patch、terminal_send、read/read_image 与 MCP 工具。MCP 工具要求 mcp__ 前缀，只看名字最后一段；命令面要求参数带 command 或 cmd，编辑面按十三个末段识别，写入文本取六个字段名，读取面另含 read_multiple_files。外部依赖为零：没有 CLI、解释器、凭据、网络或 MCP 连接；zg_search 只在安装 Zvec 索引检索插件时存在。</desc>
+
+  <defs>
+    <linearGradient id="dsh-ix-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f1316"/>
+      <stop offset="100%" stop-color="#0b0a11"/>
+    </linearGradient>
+    <linearGradient id="dsh-ix-accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f25a5a"/>
+      <stop offset="100%" stop-color="#f7ad31"/>
+    </linearGradient>
+    <pattern id="dsh-ix-grid" width="34" height="34" patternUnits="userSpaceOnUse">
+      <path d="M0.5 34V0.5H34" fill="none" stroke="#ffffff" stroke-opacity=".045"/>
+    </pattern>
+
+    <symbol id="dsh-ix-terminal" viewBox="0 0 24 24">
+      <path d="M4 17l6-6-6-6M12 19h8"/>
+    </symbol>
+    <symbol id="dsh-ix-file" viewBox="0 0 24 24">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>
+      <path d="M14 2v6h6"/>
+    </symbol>
+    <symbol id="dsh-ix-patch" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="16" rx="2"/>
+      <path d="M8 12h8M12 8v8"/>
+    </symbol>
+    <symbol id="dsh-ix-plug" viewBox="0 0 24 24">
+      <path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
+    </symbol>
+    <symbol id="dsh-ix-eye" viewBox="0 0 24 24">
+      <path d="M2 12C4.5 6.5 8 4.5 12 4.5S19.5 6.5 22 12C19.5 17.5 16 19.5 12 19.5S4.5 17.5 2 12Z"/>
+      <circle cx="12" cy="12" r="3"/>
+    </symbol>
+  </defs>
+
+  <style type="text/css">
+    .dsh-ix text {
+      font-family: Inter, 'Segoe UI', Arial, 'PingFang SC',
+                   'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC',
+                   'WenQuanYi Micro Hei', sans-serif;
+    }
+    .dsh-ix .ix-title   {font-size:31px; fill:#f2f5fb; font-weight:700}
+    .dsh-ix .ix-brand   {font-size:13px; fill:#ff9b8a; font-weight:700}
+    .dsh-ix .ix-sub     {font-size:15px; fill:#b9c3d3}
+    .dsh-ix .ix-section {font-size:16px; fill:#f2f5fb; font-weight:700}
+    .dsh-ix .ix-body    {font-size:13px; fill:#d8deea}
+    .dsh-ix .ix-note    {font-size:12.5px; fill:#b9c3d3}
+    .dsh-ix .ix-label   {font-size:12px; fill:#ff8989; font-weight:700}
+    .dsh-ix .ix-mono, .dsh-ix .ix-suffix {
+      font-family:ui-monospace, Menlo, Consolas, 'DejaVu Sans Mono',
+                  'Liberation Mono', monospace;
+    }
+    .dsh-ix .ix-mono    {font-size:13px; fill:#ffb38f}
+    .dsh-ix .ix-suffix  {font-size:12.5px; fill:#ffcfb3}
+    .dsh-ix .ix-panel   {fill:#19161e; stroke:#ffffff; stroke-opacity:.12}
+    .dsh-ix .ix-row     {fill:#ffffff; fill-opacity:.035; stroke:#ffffff; stroke-opacity:.10}
+    .dsh-ix .ix-tile    {fill:#f25a5a; fill-opacity:.12; stroke:#f25a5a; stroke-opacity:.34}
+    .dsh-ix .ix-icon    {fill:none; stroke:#ff8989; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
+    .dsh-ix .ix-rule    {fill:none; stroke:#ffffff; stroke-opacity:.08}
+    .dsh-ix .ix-status  {fill:#22c55e; fill-opacity:.10; stroke:#22c55e; stroke-opacity:.38}
+    .dsh-ix .ix-status-text {font-size:12.5px; font-weight:700; fill:#6ce59a}
+    .dsh-ix .ix-zero    {font-size:17px; font-weight:700; fill:#6ce59a}
+  </style>
+
+  <!-- Background -->
+  <rect width="1180" height="720" fill="url(#dsh-ix-bg)"/>
+  <rect width="1180" height="720" fill="url(#dsh-ix-grid)"/>
+  <rect width="1180" height="3" fill="url(#dsh-ix-accent)"/>
+
+  <!-- Header -->
+  <text x="56" y="46" class="ix-brand">DSH PLUGIN · 集成面</text>
+  <text x="56" y="85" class="ix-title">它需要的，它自己都给</text>
+  <text x="56" y="119" class="ix-sub">没有外部 CLI、解释器或凭据；唯一可选的证据源是 Zvec 检索插件。</text>
+
+  <rect x="940" y="60" width="116" height="30" rx="15" class="ix-status"/>
+  <circle cx="964" cy="75" r="3.5" fill="#6ce59a"/>
+  <text x="976" y="79.5" class="ix-status-text">0 外部依赖</text>
+
+  <rect x="1072" y="49" width="52" height="52" rx="16" class="ix-tile"/>
+  <use href="#dsh-ix-plug" xlink:href="#dsh-ix-plug" x="1086" y="63" width="24" height="24" class="ix-icon"/>
+
+  <!-- Left: six entry types, 300 x 468 -->
+  <g transform="translate(56 152)">
+    <rect width="300" height="468" rx="18" class="ix-panel"/>
+    <text x="20" y="32" class="ix-section">调用从哪进来</text>
+    <text x="20" y="55" class="ix-note">内置工具与 MCP 工具，共六类入口。</text>
+
+    <g transform="translate(20 72)">
+      <rect width="260" height="56" rx="11" class="ix-row"/>
+      <use href="#dsh-ix-terminal" xlink:href="#dsh-ix-terminal" x="12" y="17" width="22" height="22" class="ix-icon"/>
+      <text x="42" y="23" class="ix-mono">bash / pwsh</text>
+      <text x="42" y="43" class="ix-note">命令文本</text>
+    </g>
+
+    <g transform="translate(20 136)">
+      <rect width="260" height="56" rx="11" class="ix-row"/>
+      <use href="#dsh-ix-file" xlink:href="#dsh-ix-file" x="12" y="17" width="22" height="22" class="ix-icon"/>
+      <text x="42" y="23" class="ix-mono">edit / write</text>
+      <text x="42" y="43" class="ix-note">str_replace_editor · 文件目标</text>
+    </g>
+
+    <g transform="translate(20 200)">
+      <rect width="260" height="56" rx="11" class="ix-row"/>
+      <use href="#dsh-ix-patch" xlink:href="#dsh-ix-patch" x="12" y="17" width="22" height="22" class="ix-icon"/>
+      <text x="42" y="23" class="ix-mono">apply_patch</text>
+      <text x="42" y="43" class="ix-note">逐个操作目标</text>
+    </g>
+
+    <g transform="translate(20 264)">
+      <rect width="260" height="56" rx="11" class="ix-row"/>
+      <use href="#dsh-ix-terminal" xlink:href="#dsh-ix-terminal" x="12" y="17" width="22" height="22" class="ix-icon"/>
+      <text x="42" y="23" class="ix-mono">terminal_send</text>
+      <text x="42" y="43" class="ix-note">文本并入命令面</text>
+    </g>
+
+    <g transform="translate(20 328)">
+      <rect width="260" height="56" rx="11" class="ix-row"/>
+      <use href="#dsh-ix-eye" xlink:href="#dsh-ix-eye" x="12" y="17" width="22" height="22" class="ix-icon"/>
+      <text x="42" y="23" class="ix-mono">read / read_image</text>
+      <text x="42" y="43" class="ix-note">凭据路径读取闸</text>
+    </g>
+
+    <g transform="translate(20 392)">
+      <rect width="260" height="56" rx="11" class="ix-row"/>
+      <use href="#dsh-ix-plug" xlink:href="#dsh-ix-plug" x="12" y="17" width="22" height="22" class="ix-icon"/>
+      <text x="42" y="23" class="ix-mono">MCP tools</text>
+      <text x="42" y="43" class="ix-note">命令面与编辑面</text>
+    </g>
+  </g>
+
+  <!-- Center: MCP recognition, 480 x 468 -->
+  <g transform="translate(376 152)">
+    <rect width="480" height="468" rx="18" class="ix-panel"/>
+    <text x="20" y="32" class="ix-section">MCP 工具怎么被认出</text>
+    <text x="20" y="60" class="ix-mono">mcp__&lt;server&gt;__&lt;tool&gt;</text>
+    <text x="20" y="81" class="ix-note">前缀必须是 mcp__；只看名字最后一段，不认识的不猜。</text>
+
+    <path d="M20 94H460" class="ix-rule"/>
+
+    <text x="20" y="114" class="ix-label">命令面</text>
+    <text x="20" y="135" class="ix-body">参数里带 command / cmd 字符串。</text>
+
+    <path d="M20 149H460" class="ix-rule"/>
+
+    <text x="20" y="169" class="ix-label">编辑面 · 13 个末段</text>
+
+    <text class="ix-suffix">
+      <tspan x="20" y="191">write_file</tspan><tspan x="240" y="191">append_file</tspan>
+      <tspan x="20" y="210">edit_file</tspan><tspan x="240" y="210">replace_text</tspan>
+      <tspan x="20" y="229">create_file</tspan><tspan x="240" y="229">insert_text</tspan>
+      <tspan x="20" y="248">replace_in_file</tspan><tspan x="240" y="248">delete_text_range</tspan>
+      <tspan x="20" y="267">patch_file</tspan><tspan x="240" y="267">apply_diff</tspan>
+      <tspan x="20" y="286">str_replace</tspan><tspan x="240" y="286">apply_patch</tspan>
+      <tspan x="20" y="305">write_text_file</tspan>
+    </text>
+
+    <path d="M20 319H460" class="ix-rule"/>
+
+    <text x="20" y="339" class="ix-label">写入文本</text>
+    <text x="20" y="359" class="ix-body">content / file_text / new_text /</text>
+    <text x="20" y="379" class="ix-body">new_string / new_str / text → 本会话编辑台账</text>
+
+    <path d="M20 393H460" class="ix-rule"/>
+
+    <text x="20" y="411" class="ix-label">读取面</text>
+    <text x="20" y="431" class="ix-body">另含 read_multiple_files：</text>
+    <text x="20" y="449" class="ix-body">paths / file_paths 逐个记基线。</text>
+  </g>
+
+  <!-- Right: external needs, 248 x 468 -->
+  <g transform="translate(876 152)">
+    <rect width="248" height="468" rx="18" class="ix-panel"/>
+    <text x="20" y="32" class="ix-section">需要外部提供什么</text>
+
+    <path d="M20 48H228" class="ix-rule"/>
+
+    <text x="20" y="82" class="ix-zero">什么都不用</text>
+    <text x="20" y="118" class="ix-body">· 无 CLI、无解释器</text>
+    <text x="20" y="144" class="ix-body">· 无凭据、无网络</text>
+    <text x="20" y="170" class="ix-body">· 不配置、不连接 MCP</text>
+
+    <path d="M20 194H228" class="ix-rule"/>
+
+    <text x="20" y="229" class="ix-body">zg_search 只在装了 Zvec</text>
+    <text x="20" y="253" class="ix-body">索引检索插件时才存在。</text>
+
+    <path d="M20 277H228" class="ix-rule"/>
+
+    <text x="20" y="312" class="ix-note">不读 MCP server 的配置、</text>
+    <text x="20" y="336" class="ix-note">凭据或连接。</text>
+
+    <path d="M20 360H228" class="ix-rule"/>
+
+    <text x="20" y="401" class="ix-note">其它 MCP 工具名</text>
+    <text x="20" y="425" class="ix-note">不在这条面上。</text>
+  </g>
+
+  <!-- Footer -->
+  <g transform="translate(56 640)">
+    <rect width="1068" height="56" rx="14" class="ix-panel"/>
+    <rect x="12" y="12" width="3" height="32" rx="1.5" fill="url(#dsh-ix-accent)"/>
+    <text x="26" y="23" class="ix-body">MCP 编辑工具的写入进本会话自己的编辑台账；插件不配置、不连接任何 server。</text>
+    <text x="26" y="42" class="ix-note">识别按名字末段进行：常见文件操作 server 无需改配置；清单以外的名字仍不猜。</text>
+  </g>
+</svg>

@@ -273,12 +273,13 @@ type GuardExecution = Pick<ToolExecution, "name" | "arguments"> & {
  *  于是 guard 谓词的入参与撤销句柄的返回都跟着官方成员走：官方加一枚必填参数或换掉载荷类型，
  *  本文件当场是编译错误，而不是镜像照样编译通过、调用点静默拿到错形状。
  *  （`ocr-review` / `zvec-grep` 还额外 `Pick` 了 `register`——它们注册工具；本包不注册。）
- *  ⚠ `get` 挂在 **Partial** 上而不是并列的 `Pick`：它只用于探测"这条工具名在不在"（见
- *  `toolPresentOf`），缺席不该让闸门少一条凭证。官方原文在同文件
- *  `get(name: string, scope?: ScopeKey): ToolDefinition | undefined`。 */
-type GuardService = Pick<ToolRuntime, "guard"> & Partial<Pick<ToolRuntime, "get">>;
+ * ⚠ `get` / `getAll` 挂在 **Partial** 上而不是并列的 `Pick`：它们只用于探测"这条工具名在不在"
+ * （见 `toolPresentOf`），缺席不该让闸门少一条凭证。官方原文在同文件：
+ * `get(name: string, scope?: ScopeKey): ToolDefinition | undefined` 与
+ * `getAll(scope?: ScopeKey): readonly ToolDefinition[]`。 */
+type GuardService = Pick<ToolRuntime, "guard"> & Partial<Pick<ToolRuntime, "get" | "getAll">>;
 
-/** 「这条检索工具名在这台宿主上注册着吗」的探测入口（指令点名专用）。 */
+/** 「这条检索工具名在这台宿主上注册着吗」的探测入口（指令点名与引用取证共用）。 */
 export type ToolPresent = (name: string) => boolean;
 
 /** 探测不了时的答复：一律算"在"。多点名一个名字只是让模型白烧一次调用，
@@ -291,10 +292,20 @@ const TOOLS_UNKNOWN: ToolPresent = () => true;
  *  由**另一枚插件**注册——本仓同级包 `@jayyuen66/dsh-zvec-grep`。也就是说这一位**逐台不同**：
  *  装了它的人才走得通那条严格规则，没装的人照着拒绝理由去调只会撞"工具不存在"，缺项照旧——
  *  本包一直在防的就是这件事：**指令不可照做**。所以点名前先问一句"这台宿主注册着吗"。
- *  探测抛错（老宿主没有这枚成员）与探测不到一律回 true，判定因此不受这一层影响：
- *  多点名一个名字只是让模型白烧一次调用，少点名一个真存在的工具则是把模型要走的门关上。 */
+ *  `get` 读的是根注册表：Native 根直接暴露全部工具，PTC 根却只暴露 `run_code`，程序绑定不在
+ *  这份枚举里（官方 `ToolsService.get/getAll` 与 `PtcToolRegistry.getAll`）。因此 PTC 根不能据
+ *  `get(name)` 的缺席断定绑定不存在；缺少枚举能力或枚举抛错时同样按 unknown 放行。多点名一个
+ *  名字只是让模型白烧一次调用，少点名一个真存在的工具则是把模型要走的门关上。 */
 function toolPresentOf(tools: GuardService | undefined): ToolPresent {
-  if (typeof tools?.get !== "function") {
+  if (typeof tools?.get !== "function" || typeof tools.getAll !== "function") {
+    return TOOLS_UNKNOWN;
+  }
+  try {
+    const entries = tools.getAll();
+    if (entries.length === 1 && entries[0]?.name === "run_code") {
+      return TOOLS_UNKNOWN;
+    }
+  } catch {
     return TOOLS_UNKNOWN;
   }
   return (name: string): boolean => {
@@ -2023,8 +2034,9 @@ const STOCK_SEARCH_TOOLS: ReadonlySet<string> = new Set(["grep", "glob"]);
  * 与 extraTestDirs 那类"空数组=没追加"的字段**不同**，这里的空数组是用户的显式选择：
  *  - 值缺失/非数组（降级注册后持久段未经 schema 校验）→ 回落内置默认名单；
  *  - 显式 `[]` → 任何检索都不计入引用取证（凭证检查只收紧不放宽；配额上限仍是防死锁出口）。
- * `present` 只筛**名单**、不筛判据：没注册的工具本来就被调用不到，筛与不筛对记录同解；
- * 而它决定模型在拒绝理由里看到几个可走的路，所以这里必须筛（见 `toolPresentOf`）。
+ * `present` 同时决定名单与由名单派生的 criteria：Native 根未注册的工具确实调不到；PTC 根的
+ * 程序绑定不在根枚举里，不能据 `get` 缺席过滤，否则拒绝指令与引用取证会同时丢掉它
+ * （见 `toolPresentOf`）。
  */
 const refPolicyOf = (cfg: Config, present: ToolPresent): RefSearchPolicy => {
   const names = strArray(cfg.refSearchTools, "refSearchTools") ?? DEFAULT_REF_SEARCH_TOOLS;
@@ -2046,7 +2058,7 @@ interface EvidenceReadings {
   readonly messages: DangerGuardMessages;
   readonly cwd: string | undefined;
   readonly ledger: LedgerReader | undefined;
-  /** 检索工具名在不在宿主上（指令点名用，见 `toolPresentOf`）。 */
+  /** 检索工具名在不在宿主上（指令点名与引用取证映射共用，见 `toolPresentOf`）。 */
   readonly present: ToolPresent;
 }
 
@@ -3145,8 +3157,9 @@ export function apply(ctx: Context): void {
   // `tools/pre-execute` 那条瀑布只剩需确认档（`ask`），不参与事实门的取证。
   // ⚠ 两处都**永不抛错**：任何异常只记一条告警，随后照常交回下游。预检失败必须退化成
   //   "今天的拒绝路径"，绝不能变成"这次编辑没了"；当然也不能静默——所以留一条日志。
-  // 检索工具的在位探测：`ctx.tools.get` 是官方成员，装配期造一次即可（注册表在一条会话里
-  // 不太可能每趟都变，而探测本身只读一张表）。它只影响拒绝理由里点名的工具，见 toolPresentOf。
+  // 检索工具的在位探测：`ctx.tools.get/getAll` 是官方成员，装配期造一次即可（注册表在一条会话里
+  // 不太可能每趟都变，而探测本身只读根注册表）。它同时决定拒绝理由的点名与引用取证 criteria；
+  // PTC 根只枚举 run_code，程序绑定必须按 unknown 放行，见 toolPresentOf。
   const present = toolPresentOf(svc.tools);
   const preflightReqOf = preflightRequestFactory({
     svc,

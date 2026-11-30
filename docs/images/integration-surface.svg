@@ -1,0 +1,220 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1180" height="720" viewBox="0 0 1180 720"
+     preserveAspectRatio="xMidYMid meet" class="dsh-ix"
+     role="img" aria-labelledby="dsh-ix-title"
+     aria-describedby="dsh-ix-desc" xml:lang="en">
+
+  <title id="dsh-ix-title">DSH PLUGIN · INTEGRATION SURFACE: entries, MCP recognition and external needs</title>
+  <desc id="dsh-ix-desc">Six entry faces: bash/pwsh, edit/write/str_replace_editor, apply_patch, terminal_send, read/read_image and MCP tools. MCP tools require the mcp__ prefix and are matched on the last name segment; the command face needs a command or cmd argument, the edit face matches thirteen suffixes, write text comes from six field names, and reads also accept read_multiple_files. External needs are zero: no CLI, interpreter, credential, network or MCP connection; zg_search exists only when the Zvec search plugin is installed.</desc>
+
+  <defs>
+    <linearGradient id="dsh-ix-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f1316"/>
+      <stop offset="100%" stop-color="#0b0a11"/>
+    </linearGradient>
+    <linearGradient id="dsh-ix-accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f25a5a"/>
+      <stop offset="100%" stop-color="#f7ad31"/>
+    </linearGradient>
+    <pattern id="dsh-ix-grid" width="34" height="34" patternUnits="userSpaceOnUse">
+      <path d="M0.5 34V0.5H34" fill="none" stroke="#ffffff" stroke-opacity="0.045"/>
+    </pattern>
+
+    <symbol id="dsh-ix-terminal" viewBox="0 0 24 24">
+      <path d="M4 17l6-6-6-6M12 19h8"/>
+    </symbol>
+    <symbol id="dsh-ix-file" viewBox="0 0 24 24">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>
+      <path d="M14 2v6h6"/>
+    </symbol>
+    <symbol id="dsh-ix-patch" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="16" rx="2"/>
+      <path d="M8 12h8M12 8v8"/>
+    </symbol>
+    <symbol id="dsh-ix-plug" viewBox="0 0 24 24">
+      <path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
+    </symbol>
+    <symbol id="dsh-ix-eye" viewBox="0 0 24 24">
+      <path d="M2 12C4.5 6.5 8 4.5 12 4.5S19.5 6.5 22 12C19.5 17.5 16 19.5 12 19.5S4.5 17.5 2 12Z"/>
+      <circle cx="12" cy="12" r="3"/>
+    </symbol>
+  </defs>
+
+  <style type="text/css">
+    .dsh-ix text {
+      font-family: Inter, 'Segoe UI', Arial, 'DejaVu Sans', sans-serif;
+    }
+    .dsh-ix .ix-title   {font-size:31px;fill:#f2f5fb;font-weight:700}
+    .dsh-ix .ix-brand   {font-size:13px;fill:#ff9b8a;font-weight:700}
+    .dsh-ix .ix-sub     {font-size:15px;fill:#b9c3d3}
+    .dsh-ix .ix-section {font-size:16px;fill:#f2f5fb;font-weight:700}
+    .dsh-ix .ix-body    {font-size:12.5px;fill:#d8deea}
+    .dsh-ix .ix-note    {font-size:12px;fill:#b9c3d3}
+    .dsh-ix .ix-label   {font-size:11.5px;fill:#ff8989;font-weight:700;letter-spacing:.4px}
+    .dsh-ix .ix-mono {
+      font-family:ui-monospace,Menlo,Consolas,'DejaVu Sans Mono',monospace;
+      font-size:12.5px;fill:#ffb38f;
+    }
+    .dsh-ix .ix-suffix {
+      font-family:ui-monospace,Menlo,Consolas,'DejaVu Sans Mono',monospace;
+      font-size:11.5px;fill:#ffcfb3;
+    }
+    .dsh-ix .ix-panel {fill:#19161e;stroke:#ffffff;stroke-opacity:.12}
+    .dsh-ix .ix-row   {fill:#ffffff;fill-opacity:.035;stroke:#ffffff;stroke-opacity:.10}
+    .dsh-ix .ix-tile  {fill:#f25a5a;fill-opacity:.12;stroke:#f25a5a;stroke-opacity:.34}
+    .dsh-ix .ix-icon  {fill:none;stroke:#ff8989;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+    .dsh-ix .ix-rule  {fill:none;stroke:#ffffff;stroke-opacity:.08;stroke-width:1}
+  </style>
+
+  <!-- Background -->
+  <rect width="1180" height="720" fill="url(#dsh-ix-bg)"/>
+  <rect width="1180" height="720" fill="url(#dsh-ix-grid)"/>
+  <rect width="1180" height="3" fill="url(#dsh-ix-accent)"/>
+
+  <!-- Header -->
+  <text x="56" y="44" class="ix-brand">DSH PLUGIN · INTEGRATION SURFACE</text>
+  <text x="56" y="84" class="ix-title">Nothing it cannot supply itself</text>
+  <text x="56" y="118" class="ix-sub">No external CLI, interpreter or credential; the only optional evidence source is the Zvec search plugin.</text>
+
+  <g transform="translate(900 44)">
+    <rect width="156" height="32" rx="16" fill="#22c55e" fill-opacity=".10" stroke="#22c55e" stroke-opacity=".38"/>
+    <circle cx="24" cy="16" r="3.5" fill="#6ce59a"/>
+    <text x="38" y="20.5" font-size="12.5" font-weight="700" fill="#6ce59a">0 dependencies</text>
+  </g>
+  <g transform="translate(1072 34)">
+    <rect width="52" height="52" rx="16" class="ix-tile"/>
+    <use href="#dsh-ix-plug" xlink:href="#dsh-ix-plug" x="14" y="14" width="24" height="24" class="ix-icon"/>
+  </g>
+
+  <!-- Left panel: Entries -->
+  <g transform="translate(56 152)">
+    <rect width="304" height="464" rx="18" class="ix-panel"/>
+    <text x="20" y="32" class="ix-section">What enters</text>
+    <text x="20" y="53" class="ix-note">Built-in and MCP tools: six entry faces.</text>
+
+    <g transform="translate(20 70)">
+      <rect width="264" height="54" rx="11" class="ix-row"/>
+      <use href="#dsh-ix-terminal" xlink:href="#dsh-ix-terminal" x="12" y="17" width="20" height="20" class="ix-icon"/>
+      <text x="44" y="22" class="ix-mono">bash / pwsh</text>
+      <text x="44" y="41" class="ix-note">command text</text>
+    </g>
+
+    <g transform="translate(20 134)">
+      <rect width="264" height="54" rx="11" class="ix-row"/>
+      <use href="#dsh-ix-file" xlink:href="#dsh-ix-file" x="12" y="17" width="20" height="20" class="ix-icon"/>
+      <text x="44" y="22" class="ix-mono">edit / write</text>
+      <text x="44" y="41" class="ix-note">str_replace_editor · file targets</text>
+    </g>
+
+    <g transform="translate(20 198)">
+      <rect width="264" height="54" rx="11" class="ix-row"/>
+      <use href="#dsh-ix-patch" xlink:href="#dsh-ix-patch" x="12" y="17" width="20" height="20" class="ix-icon"/>
+      <text x="44" y="22" class="ix-mono">apply_patch</text>
+      <text x="44" y="41" class="ix-note">per-operation targets</text>
+    </g>
+
+    <g transform="translate(20 262)">
+      <rect width="264" height="54" rx="11" class="ix-row"/>
+      <use href="#dsh-ix-terminal" xlink:href="#dsh-ix-terminal" x="12" y="17" width="20" height="20" class="ix-icon"/>
+      <text x="44" y="22" class="ix-mono">terminal_send</text>
+      <text x="44" y="41" class="ix-note">text joins the command face</text>
+    </g>
+
+    <g transform="translate(20 326)">
+      <rect width="264" height="54" rx="11" class="ix-row"/>
+      <use href="#dsh-ix-eye" xlink:href="#dsh-ix-eye" x="12" y="17" width="20" height="20" class="ix-icon"/>
+      <text x="44" y="22" class="ix-mono">read / read_image</text>
+      <text x="44" y="41" class="ix-note">credential read gate</text>
+    </g>
+
+    <g transform="translate(20 390)">
+      <rect width="264" height="54" rx="11" class="ix-row"/>
+      <use href="#dsh-ix-plug" xlink:href="#dsh-ix-plug" x="12" y="17" width="20" height="20" class="ix-icon"/>
+      <text x="44" y="22" class="ix-mono">MCP tools</text>
+      <text x="44" y="41" class="ix-note">command &amp; edit faces</text>
+    </g>
+  </g>
+
+  <!-- Center panel: MCP recognition -->
+  <g transform="translate(380 152)">
+    <rect width="456" height="464" rx="18" class="ix-panel"/>
+    <text x="20" y="32" class="ix-section">How an MCP tool is recognized</text>
+    <text x="20" y="58" class="ix-mono">mcp__&lt;server&gt;__&lt;tool&gt;</text>
+    <text x="20" y="78" class="ix-note">The prefix must be mcp__; only the last segment counts.</text>
+
+    <path d="M20 92H436" class="ix-rule"/>
+
+    <text x="20" y="111" class="ix-label">COMMAND FACE</text>
+    <text x="20" y="132" class="ix-body">Arguments carry a command / cmd string.</text>
+
+    <path d="M20 146H436" class="ix-rule"/>
+
+    <text x="20" y="164" class="ix-label">EDIT FACE · 13 SUFFIXES</text>
+    <g class="ix-suffix">
+      <text x="20" y="186">write_file</text>
+      <text x="228" y="186">append_file</text>
+      <text x="20" y="204">edit_file</text>
+      <text x="228" y="204">replace_text</text>
+      <text x="20" y="222">create_file</text>
+      <text x="228" y="222">insert_text</text>
+      <text x="20" y="240">replace_in_file</text>
+      <text x="228" y="240">delete_text_range</text>
+      <text x="20" y="258">patch_file</text>
+      <text x="228" y="258">apply_diff</text>
+      <text x="20" y="276">str_replace</text>
+      <text x="228" y="276">apply_patch</text>
+      <text x="20" y="294">write_text_file</text>
+    </g>
+
+    <path d="M20 308H436" class="ix-rule"/>
+
+    <text x="20" y="326" class="ix-label">WRITE TEXT</text>
+    <text x="20" y="347" class="ix-body">content / file_text / new_text /</text>
+    <text x="20" y="366" class="ix-body">new_string / new_str / text → session ledger</text>
+
+    <path d="M20 380H436" class="ix-rule"/>
+
+    <text x="20" y="399" class="ix-label">READ FACE</text>
+    <text x="20" y="420" class="ix-body">
+      <tspan x="20" y="420">read_multiple_files also accepted:</tspan>
+      <tspan x="20" y="439">paths / file_paths settle each target.</tspan>
+    </text>
+  </g>
+
+  <!-- Right panel: External needs -->
+  <g transform="translate(856 152)">
+    <rect width="268" height="464" rx="18" class="ix-panel"/>
+    <text x="20" y="32" class="ix-section">What it needs outside</text>
+
+    <path d="M20 52H248" class="ix-rule"/>
+
+    <text x="20" y="84" font-size="17" font-weight="700" fill="#6ce59a">Nothing</text>
+    <text x="20" y="112" class="ix-body">· No CLI, no interpreter</text>
+    <text x="20" y="136" class="ix-body">· No credential, no network</text>
+    <text x="20" y="160" class="ix-body">· No MCP configured</text>
+
+    <path d="M20 190H248" class="ix-rule"/>
+
+    <text x="20" y="227" class="ix-body">zg_search exists only when the</text>
+    <text x="20" y="249" class="ix-body">Zvec search plugin is installed.</text>
+
+    <path d="M20 280H248" class="ix-rule"/>
+
+    <text x="20" y="318" class="ix-note">No MCP server config, credential</text>
+    <text x="20" y="340" class="ix-note">or connection is read.</text>
+
+    <path d="M20 372H248" class="ix-rule"/>
+
+    <text x="20" y="410" class="ix-note">Other MCP tool names stay</text>
+    <text x="20" y="432" class="ix-note">outside the guard.</text>
+  </g>
+
+  <!-- Footer -->
+  <g transform="translate(56 640)">
+    <rect width="1068" height="52" rx="14" class="ix-panel"/>
+    <rect x="12" y="12" width="3" height="28" rx="1.5" fill="url(#dsh-ix-accent)"/>
+    <text x="26" y="21" class="ix-body">Writes from MCP edit tools enter this session's own ledger; no server is configured or connected.</text>
+    <text x="26" y="39" class="ix-note">Recognition is by name suffix: common file servers need no config; names outside the list are not guessed.</text>
+  </g>
+</svg>

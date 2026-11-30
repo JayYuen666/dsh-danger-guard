@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1180" height="720" viewBox="0 0 1180 720" preserveAspectRatio="xMidYMid meet" class="dsh-sc" role="img" aria-labelledby="dsh-sc-title" aria-describedby="dsh-sc-desc" xml:lang="zh">
+  <title id="dsh-sc-title">DSH PLUGIN · 设置卡：三组十三个字段</title>
+  <desc id="dsh-sc-desc">设置卡分三组：拦截两个开关，判定与放行三个开关与阈值，分级规则八个字段，每个字段自带内联提示。preflightEnabled 是唯一没有卡片控件的字段，写在设置行的 config 块。统计面板只读，配额放行单独告警。写入的值在下次判定时重新读取，无需重启宿主。</desc>
+  <defs>
+    <linearGradient id="dsh-sc-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#160f15"/><stop offset="100%" stop-color="#0b0a11"/></linearGradient>
+    <linearGradient id="dsh-sc-accent" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#f25a5a"/><stop offset="100%" stop-color="#f7ad31"/></linearGradient>
+    <pattern id="dsh-sc-grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M0.5 34V0.5H34" fill="none" stroke="#ffffff" stroke-opacity="0.045"/></pattern>
+    <symbol id="dsh-sc-sliders" viewBox="0 0 24 24"><path d="M4 3v7m0 4v7M12 3v5m0 4v9M20 3v9m0 4v5"/><rect x="1.5" y="10" width="5" height="4" rx="1"/><rect x="9.5" y="8" width="5" height="4" rx="1"/><rect x="17.5" y="12" width="5" height="4" rx="1"/></symbol>
+    <symbol id="dsh-sc-wall" viewBox="0 0 24 24"><path d="M4 6h16v5H4zM4 13h16v5H4zM9 6v5M15 13v5"/></symbol>
+    <symbol id="dsh-sc-gauge" viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-5"/><circle cx="12" cy="18" r="1.5"/></symbol>
+    <symbol id="dsh-sc-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="dsh-sc-key" viewBox="0 0 24 24"><circle cx="7.5" cy="16.5" r="4.5"/><path d="M10.68 13.32 20 4M17 7l3 3 2-2"/></symbol>
+    <symbol id="dsh-sc-eye" viewBox="0 0 24 24"><path d="M2 12C4.5 6.5 8 4.5 12 4.5S19.5 6.5 22 12C19.5 17.5 16 19.5 12 19.5S4.5 17.5 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  </defs>
+  <style type="text/css">
+    .dsh-sc{font-family:Inter,'Segoe UI',Arial,'PingFang SC','Microsoft YaHei','Noto Sans CJK SC','Noto Sans SC',sans-serif;letter-spacing:0}
+    .dsh-sc .sc-brand{font-size:13px;font-weight:700;fill:#ff9b8a} .dsh-sc .sc-title{font-size:31px;font-weight:700;fill:#f2f5fb}
+    .dsh-sc .sc-sub{font-size:15px;fill:#b9c3d3} .dsh-sc .sc-section{font-size:15.5px;font-weight:700;fill:#f2f5fb}
+    .dsh-sc .sc-label,.dsh-sc .sc-badge-text{font-weight:700;fill:#ff8989} .dsh-sc .sc-label{font-size:12px} .dsh-sc .sc-badge-text{font-size:12.5px}
+    .dsh-sc .sc-note,.dsh-sc .sc-count{font-size:12.5px;fill:#b9c3d3} .dsh-sc .sc-body{font-size:13px;fill:#d8deea} .dsh-sc .sc-body.sc-alert-text{fill:#f7bf66}
+    .dsh-sc .sc-mono{font-family:ui-monospace,Menlo,Consolas,'DejaVu Sans Mono',monospace;font-size:12.5px;fill:#ffb38f}
+    .dsh-sc .sc-mono-head{font-size:15px} .dsh-sc .sc-code,.dsh-sc .sc-stat{font-size:12px} .dsh-sc .sc-code{white-space:pre} .dsh-sc .sc-stat{font-weight:600;text-anchor:middle}
+    .dsh-sc .sc-panel{fill:#19161e;stroke:#ffffff;stroke-opacity:.12} .dsh-sc .sc-chip{fill:#ffffff;fill-opacity:.04;stroke:#ffffff;stroke-opacity:.12}
+    .dsh-sc .sc-tile{fill:#f25a5a;fill-opacity:.12;stroke:#f25a5a;stroke-opacity:.34} .dsh-sc .sc-icon{fill:none;stroke:#ff8989;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  </style>
+  <rect width="1180" height="720" fill="url(#dsh-sc-bg)"/><rect width="1180" height="720" fill="url(#dsh-sc-grid)"/><rect width="1180" height="3" fill="url(#dsh-sc-accent)"/>
+  <text x="56" y="46" class="sc-brand">DSH PLUGIN · 设置卡</text><text x="56" y="85" class="sc-title">设置卡就是配置说明</text>
+  <text x="56" y="119" class="sc-sub">三组 13 个字段，各自带宿主语言的内联提示；值在下次判定时重新读取。</text>
+  <rect x="958" y="57" width="98" height="30" rx="15" fill="#f25a5a" fill-opacity=".12" stroke="#f25a5a" stroke-opacity=".45"/><circle cx="974" cy="72" r="3.5" fill="#ff8989"/><text x="986" y="76.5" class="sc-badge-text">13 个字段</text>
+  <rect x="1072" y="46" width="52" height="52" rx="16" class="sc-tile"/><use href="#dsh-sc-sliders" xlink:href="#dsh-sc-sliders" x="1086" y="60" width="24" height="24" class="sc-icon"/>
+  <text x="56" y="152" class="sc-label">设置卡内 · 3 组</text><text x="724" y="152" class="sc-label">设置卡之外</text>
+  <g transform="translate(56 164)">
+    <rect width="640" height="112" rx="18" class="sc-panel"/><rect x="20" y="16" width="36" height="36" rx="10" class="sc-tile"/><use href="#dsh-sc-wall" xlink:href="#dsh-sc-wall" x="28" y="24" width="20" height="20" class="sc-icon"/>
+    <text x="68" y="30" class="sc-section">拦截</text><text x="68" y="48" class="sc-count">2 个开关</text>
+    <rect x="20" y="66" width="294" height="30" rx="10" class="sc-chip"/><text x="32" y="86" class="sc-mono">enabled</text><rect x="326" y="66" width="294" height="30" rx="10" class="sc-chip"/><text x="338" y="86" class="sc-mono">factGateEnabled</text>
+  </g>
+  <g transform="translate(56 288)">
+    <rect width="640" height="112" rx="18" class="sc-panel"/><rect x="20" y="16" width="36" height="36" rx="10" class="sc-tile"/><use href="#dsh-sc-gauge" xlink:href="#dsh-sc-gauge" x="28" y="24" width="20" height="20" class="sc-icon"/>
+    <text x="68" y="30" class="sc-section">判定与放行</text><text x="68" y="48" class="sc-count">3 个开关与阈值</text>
+    <rect x="20" y="66" width="192" height="30" rx="10" class="sc-chip"/><text x="32" y="86" class="sc-mono">judgeStats</text><rect x="224" y="66" width="192" height="30" rx="10" class="sc-chip"/><text x="236" y="86" class="sc-mono">maxDenies</text><rect x="428" y="66" width="192" height="30" rx="10" class="sc-chip"/><text x="440" y="86" class="sc-mono">strictMode</text>
+  </g>
+  <g transform="translate(56 412)">
+    <rect width="640" height="220" rx="18" class="sc-panel"/><rect x="20" y="16" width="36" height="36" rx="10" class="sc-tile"/><use href="#dsh-sc-list" xlink:href="#dsh-sc-list" x="28" y="24" width="20" height="20" class="sc-icon"/>
+    <text x="68" y="30" class="sc-section">分级规则</text><text x="68" y="48" class="sc-count">8 个字段</text>
+    <rect x="20" y="66" width="294" height="30" rx="10" class="sc-chip"/><text x="32" y="86" class="sc-mono">smallEditChars</text><rect x="326" y="66" width="294" height="30" rx="10" class="sc-chip"/><text x="338" y="86" class="sc-mono">bigEditChars</text>
+    <rect x="20" y="102" width="294" height="30" rx="10" class="sc-chip"/><text x="32" y="122" class="sc-mono">refSearchTools</text><rect x="326" y="102" width="294" height="30" rx="10" class="sc-chip"/><text x="338" y="122" class="sc-mono">refSearchStrictTools</text>
+    <rect x="20" y="138" width="294" height="30" rx="10" class="sc-chip"/><text x="32" y="158" class="sc-mono">extraTestDirs</text><rect x="326" y="138" width="294" height="30" rx="10" class="sc-chip"/><text x="338" y="158" class="sc-mono">extraDevServerWords</text>
+    <rect x="20" y="174" width="294" height="30" rx="10" class="sc-chip"/><text x="32" y="194" class="sc-mono">extraDevRunArgs</text><rect x="326" y="174" width="294" height="30" rx="10" class="sc-chip"/><text x="338" y="194" class="sc-mono">extraSecretPatterns</text>
+  </g>
+  <g transform="translate(724 164)">
+    <rect width="400" height="236" rx="18" class="sc-panel"/><rect x="20" y="16" width="36" height="36" rx="10" class="sc-tile"/><use href="#dsh-sc-key" xlink:href="#dsh-sc-key" x="28" y="24" width="20" height="20" class="sc-icon"/>
+    <text x="68" y="39" class="sc-mono sc-mono-head">preflightEnabled</text>
+    <text x="20" y="72" class="sc-note">唯一没有卡片控件的字段。<tspan x="20" dy="20">设置条目以 auto: false 注册表单，</tspan><tspan x="20" dy="18">只能写进设置行的 config: 块。</tspan></text>
+    <rect x="20" y="122" width="360" height="54" rx="10" fill="#0f0d13" stroke="#ffffff" stroke-opacity=".10"/>
+    <text x="34" y="144" class="sc-mono sc-code">config:</text><text x="34" y="164" class="sc-mono sc-code" xml:space="preserve">  preflightEnabled: false</text>
+    <text x="20" y="200" class="sc-note">关掉只少读取结果附带的引用上下文；<tspan x="20" dy="18">事实门的证据要求一条不减。</tspan></text>
+  </g>
+  <g transform="translate(724 412)">
+    <rect width="400" height="220" rx="18" class="sc-panel"/><rect x="20" y="16" width="36" height="36" rx="10" class="sc-tile"/><use href="#dsh-sc-eye" xlink:href="#dsh-sc-eye" x="28" y="24" width="20" height="20" class="sc-icon"/>
+    <text x="68" y="39" class="sc-section">统计面板（只读）</text><text x="20" y="73" class="sc-note">判定计数按面汇总；配额放行单独告警。</text>
+    <g class="sc-mono sc-stat">
+      <rect x="20" y="88" width="112" height="30" rx="9" class="sc-chip"/><text x="76" y="107.5">calls</text><rect x="144" y="88" width="112" height="30" rx="9" class="sc-chip"/><text x="200" y="107.5">hits</text><rect x="268" y="88" width="112" height="30" rx="9" class="sc-chip"/><text x="324" y="107.5">asks</text>
+      <rect x="20" y="124" width="112" height="30" rx="9" class="sc-chip"/><text x="76" y="143.5">allowed</text><rect x="144" y="124" width="112" height="30" rx="9" class="sc-chip"/><text x="200" y="143.5">skipped</text><rect x="268" y="124" width="112" height="30" rx="9" class="sc-chip"/><text x="324" y="143.5">slow</text>
+    </g>
+    <rect x="20" y="170" width="360" height="34" rx="10" fill="#f7ad31" fill-opacity=".10" stroke="#f7ad31" stroke-opacity=".38"/><text x="32" y="192" class="sc-body sc-alert-text">配额放行 &gt; 0 → 警示条：目标长期凑不齐证据</text>
+  </g>
+  <g transform="translate(56 648)">
+    <rect width="1068" height="52" rx="14" class="sc-panel"/><rect x="20" y="12" width="3" height="28" rx="1.5" fill="url(#dsh-sc-accent)"/>
+    <text x="34" y="21" class="sc-body">改完不需要重启：下一次判定读到的就是新值。</text><text x="34" y="39" class="sc-note">默认值、允许范围与改动后的影响以卡片内联提示为准；本文不再维护第二份字段清单。</text>
+  </g>
+</svg>

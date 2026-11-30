@@ -38,6 +38,10 @@ import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/tool";
 interface MockCtx {
   tools: {
     guard: (fn: (exec: Record<string, unknown>) => string | undefined) => () => void;
+    /** Native 根枚举直接暴露的工具；PTC 根只暴露 run_code。 */
+    getAll?: () => readonly { name: string }[];
+    /** 按根条目名精确查询；PTC 程序绑定不会出现在这里。 */
+    get?: (name: string) => unknown;
   };
   /** 当前宿主的 settings 面：拦截半只调 describe()（locale 偏好读取接口）。 */
   settings: {
@@ -358,12 +362,12 @@ describe("引用取证的可计入检索工具名单与判据规则", () => {
       );
     });
 
-    it("拒绝文案按宿主真实注册入口点名：没注册的工具不出现", () => {
+    it("拒绝文案按 Native 根的真实注册入口点名：没注册的工具不出现", () => {
       const ctx = createMockCtx();
-      // 只在**本用例**补一个注册入口：rg_search 未注册、grep 注册。必须在 apply 之前挂上：
+      // Native 根能枚举全部直接暴露的工具；rg_search 未注册、grep 注册。必须在 apply 之前挂上：
       // 在位探测入口是装配期从 `ctx.tools` 造出来的（见 host.ts 的 toolPresentOf 调用点）。
-      (ctx.tools as unknown as { get?: (name: string) => unknown }).get = (name) =>
-        name === "grep" ? {} : undefined;
+      ctx.tools.getAll = () => [{ name: "grep" }];
+      ctx.tools.get = (name) => (name === "grep" ? { name } : undefined);
       applyPlugin(ctx);
       ctx.value.refSearchTools = ["grep", "rg_search"];
       ctx.value.refSearchStrictTools = [];
@@ -371,6 +375,47 @@ describe("引用取证的可计入检索工具名单与判据规则", () => {
       assert.ok(denied !== undefined);
       assert.match(denied, /grep/u, "在位的工具照常点名");
       assert.doesNotMatch(denied, /rg_search/u, "未注册的工具不得出现在指令里");
+    });
+
+    it("当 PTC 根只枚举 run_code：程序绑定工具按 unknown 保留在拒绝指令中", () => {
+      const ctx = createMockCtx();
+      ctx.tools.getAll = () => [{ name: "run_code" }];
+      ctx.tools.get = (name) => (name === "run_code" ? { name } : undefined);
+      applyPlugin(ctx);
+      ctx.value.refSearchTools = ["grep", "zg_search"];
+      ctx.value.refSearchStrictTools = ["zg_search"];
+      const denied = fire(ctx, "ptc-present-unknown", readLog(), MID_ARGS);
+      assert.ok(denied !== undefined);
+      assert.match(denied, /zg_search/u, "PTC 根无法枚举程序绑定，不得把 zg_search 当成未注册");
+    });
+
+    it("工具服务不能枚举根：按 unknown 保留插件检索工具", () => {
+      const ctx = createMockCtx();
+      ctx.tools.get = () => {
+        // 该根没有这个条目。
+      };
+      applyPlugin(ctx);
+      ctx.value.refSearchTools = ["zg_search"];
+      ctx.value.refSearchStrictTools = ["zg_search"];
+      const denied = fire(ctx, "enum-unavailable", readLog(), MID_ARGS);
+      assert.ok(denied !== undefined);
+      assert.match(denied, /zg_search/u, "缺少 getAll 时不能据 get 的缺席断定工具未注册");
+    });
+
+    it("工具根枚举抛错：按 unknown 保留插件检索工具", () => {
+      const ctx = createMockCtx();
+      ctx.tools.getAll = () => {
+        throw new Error("root unavailable");
+      };
+      ctx.tools.get = () => {
+        // 该根没有这个条目。
+      };
+      applyPlugin(ctx);
+      ctx.value.refSearchTools = ["zg_search"];
+      ctx.value.refSearchStrictTools = ["zg_search"];
+      const denied = fire(ctx, "enum-throws", readLog(), MID_ARGS);
+      assert.ok(denied !== undefined);
+      assert.match(denied, /zg_search/u, "枚举失败不能据 get 的缺席断定工具未注册");
     });
 
     it("非空但一项都不是字符串 → 也回落内置默认名单（不能读成「显式清空」）", () => {

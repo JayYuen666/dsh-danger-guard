@@ -18,7 +18,7 @@
 //   3) 外部值变化时输入框回同步；
 //   4) 本地 iface set/unset 返回 Promise<void>；
 //   5) 绊线：mock 表单上的 dispose 一旦被调用即抛（把 scope.dispose() 写回 disposer = 红）。
-import { afterEach, beforeEach, describe, it } from "vitest";
+import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import os from "node:os";
@@ -31,7 +31,7 @@ import type { Root } from "react-dom/client";
 import type { ConfigForm, ConfigFormSnapshot } from "@deepseek-ai/dsh-client-ui-settings/client";
 import type { Context } from "@deepseek-ai/cordis";
 import type { BuiltInLocaleId } from "@deepseek-ai/dsh-client-locale/client";
-import type { LocaleDictOf } from "@deepseek-ai/dsh-client-ui-slots";
+import type { LocaleDictOf } from "@deepseek-ai/dsh-client-ui-slots/client";
 // 假件的入参按 `apply` 的官方 ClientCtx 投影来 checked（`Parameters<typeof …>[0]`）：
 // type-only，不给本文件加运行时依赖（卡片仍是下面按需 dynamic import 的，happy-dom 全局
 // 得先就位）。
@@ -317,7 +317,7 @@ async function loadCard(): Promise<{
    *  记录，好让下面的断言与「两语各注册一次」的旧形状逐字同形。字典内容直接绑官方
    *  `LocaleDictOf<本包命名空间>`：本包少一个键、多一个键都先在测试替身这里编译失败。 */
   locales: { ns: string; localeId: string; dict: LocaleDictOf<LocaleNs> }[];
-  /** ctx.effect 的回收函数（样式 + locale 字典各一个）。 */
+  /** ctx.effect 的回收函数（locale 字典 effect）。 */
   effectDisposers: (() => void)[];
   /** apply 向 `ctx.configForms.get()` 要过哪些条目 id（当前宿主里条目 id == 设置命名空间）。 */
   formEntryIds: string[];
@@ -385,8 +385,8 @@ async function loadCard(): Promise<{
    *    本卡实际传的那一重载。
    */
   const fakeCtx: Parameters<typeof clientApply>[0] = {
-    // effect 工厂**必须执行**：locale 字典的 register 就发生在这两个工厂里
-    // （样式 effect + 字典 effect）；回收函数留下，别在渲染前就把样式摘掉。
+    // effect 工厂**必须执行**：locale 字典的 register 发生在这一枚工厂里；
+    // 回收函数留下，别在渲染前就把字典注销。
     effect: ((factory: () => (() => void) | undefined): void => {
       const teardown = factory();
       if (typeof teardown === "function") {
@@ -1092,28 +1092,30 @@ describe("danger-guard 设置卡", () => {
   });
 
   // ── i18n：卡片文案取自官方 locale 字典（切语言 = 换 translator）──────────
-  it("两语字典都注册到官方 locale，注册随 effect 回收", async () => {
-    const { locales, effectDisposers } = await loadCard();
-    assert.deepEqual(
-      locales.map((row) => [row.ns, row.localeId]),
-      [
-        [GUARD_ENTRY_ID, "zh"],
-        [GUARD_ENTRY_ID, "en"],
-      ],
-      "两语字典都注册到官方 locale",
-    );
-    assert.equal(locales[0]?.dict.cardTitle, UI_MESSAGES.zh.cardTitle);
-    assert.equal(locales[1]?.dict.cardTitle, UI_MESSAGES.en.cardTitle);
-    assert.equal(effectDisposers.length, 2, "样式 effect + locale 字典 effect 各一个");
-    for (const dispose of effectDisposers) {
-      dispose();
+  it("两语字典都注册到官方 locale，注册随 effect 回收，且不写 document.head", async () => {
+    const append = vi.spyOn(win.document.head, "append");
+    try {
+      const { locales, effectDisposers } = await loadCard();
+      assert.deepEqual(
+        locales.map((row) => [row.ns, row.localeId]),
+        [
+          [GUARD_ENTRY_ID, "zh"],
+          [GUARD_ENTRY_ID, "en"],
+        ],
+        "两语字典都注册到官方 locale",
+      );
+      assert.equal(locales[0]?.dict.cardTitle, UI_MESSAGES.zh.cardTitle);
+      assert.equal(locales[1]?.dict.cardTitle, UI_MESSAGES.en.cardTitle);
+      assert.equal(effectDisposers.length, 1, "只保留 locale 字典 effect");
+      assert.equal(append.mock.calls.length, 0, "共享样式由宿主 renderer 管理");
+      for (const dispose of effectDisposers) {
+        dispose();
+      }
+      assert.equal(append.mock.calls.length, 0, "卸载路径也不得写 document.head");
+      assert.deepEqual(locales, [], "locale 注册随 effect 回收而注销");
+    } finally {
+      append.mockRestore();
     }
-    assert.equal(
-      win.document.head.querySelector("#danger-guard-card-css"),
-      null,
-      "effect 回收后样式已摘掉",
-    );
-    assert.deepEqual(locales, [], "locale 注册随 effect 回收而注销");
   });
 
   it("en translator 渲染整张卡片：标题/按钮是英文，且不残留汉字", async () => {

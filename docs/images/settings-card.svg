@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1180" height="720" viewBox="0 0 1180 720" preserveAspectRatio="xMidYMid meet" class="dsh-sc" role="img" aria-labelledby="dsh-sc-title" aria-describedby="dsh-sc-desc" xml:lang="en">
+  <title id="dsh-sc-title">DSH PLUGIN · SETTINGS CARD: three groups, thirteen fields</title>
+  <desc id="dsh-sc-desc">The settings card has three groups: Blocking with two switches, Judgment and release with three switches and thresholds, and Tier rules with eight fields, each carrying its own inline hint. preflightEnabled is the only field without a card control and is set in the settings row's config block. The stats panel is read-only and a quota release raises its own warning. Written values are read again at the next decision, with no host restart.</desc>
+  <defs>
+    <linearGradient id="dsh-sc-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#160f15"/><stop offset="100%" stop-color="#0b0a11"/></linearGradient>
+    <linearGradient id="dsh-sc-accent" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#f25a5a"/><stop offset="100%" stop-color="#f7ad31"/></linearGradient>
+    <pattern id="dsh-sc-grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M0.5 34V0.5H34" fill="none" stroke="#ffffff" stroke-opacity="0.045"/></pattern>
+    <symbol id="dsh-sc-sliders" viewBox="0 0 24 24"><path d="M4 3v7m0 4v7M12 3v5m0 4v9M20 3v9m0 4v5"/><rect x="1.5" y="10" width="5" height="4" rx="1"/><rect x="9.5" y="8" width="5" height="4" rx="1"/><rect x="17.5" y="12" width="5" height="4" rx="1"/></symbol>
+    <symbol id="dsh-sc-wall" viewBox="0 0 24 24"><path d="M4 6h16v5H4zM4 13h16v5H4zM9 6v5M15 13v5"/></symbol>
+    <symbol id="dsh-sc-gauge" viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-5"/><circle cx="12" cy="18" r="1.5"/></symbol>
+    <symbol id="dsh-sc-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="dsh-sc-key" viewBox="0 0 24 24"><circle cx="7.5" cy="16.5" r="4.5"/><path d="M10.68 13.32 20 4M17 7l3 3 2-2"/></symbol>
+    <symbol id="dsh-sc-eye" viewBox="0 0 24 24"><path d="M2 12C4.5 6.5 8 4.5 12 4.5S19.5 6.5 22 12C19.5 17.5 16 19.5 12 19.5S4.5 17.5 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  </defs>
+  <style type="text/css">
+    .dsh-sc text{font-family:Inter,'Segoe UI',Arial,'DejaVu Sans',sans-serif}
+    .dsh-sc .sc-title{font-size:31px;fill:#f2f5fb;font-weight:700}
+    .dsh-sc .sc-brand{font-size:13px;font-weight:700;fill:#ff9b8a}.dsh-sc .sc-sub{font-size:15px;fill:#b9c3d3}
+    .dsh-sc .sc-section{font-size:15.5px;fill:#f2f5fb;font-weight:700}.dsh-sc .sc-count,.dsh-sc .sc-note{font-size:12.5px;fill:#b9c3d3}
+    .dsh-sc .sc-body{font-size:13px;fill:#d8deea}.dsh-sc .sc-label{font-size:12px;font-weight:700;fill:#ff8989}.dsh-sc .sc-badge{font-size:12.5px;font-weight:700;fill:#ff8989}
+    .dsh-sc .sc-mono{font-family:ui-monospace,Menlo,Consolas,'DejaVu Sans Mono',monospace;font-size:12.5px;fill:#ffb38f}
+    .dsh-sc .sc-mono.sc-config-title{font-size:15px}.dsh-sc .sc-mono.sc-code{font-size:12px;white-space:pre}.dsh-sc .sc-mono.sc-stat{font-size:12px;font-weight:600;text-anchor:middle}
+    .dsh-sc .sc-warning{font-size:13px;fill:#f7bf66}
+    .dsh-sc .sc-chip{fill:#ffffff;fill-opacity:.04;stroke:#ffffff;stroke-opacity:.12}.dsh-sc .sc-panel{fill:#19161e;stroke:#ffffff;stroke-opacity:.12}
+    .dsh-sc .sc-tile{fill:#f25a5a;fill-opacity:.12;stroke:#f25a5a;stroke-opacity:.34}.dsh-sc .sc-icon{fill:none;stroke:#ff8989;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  </style>
+
+  <!-- Background and header -->
+  <rect width="1180" height="720" fill="url(#dsh-sc-bg)"/><rect width="1180" height="720" fill="url(#dsh-sc-grid)"/><rect width="1180" height="3" fill="url(#dsh-sc-accent)"/>
+  <text x="56" y="46" class="sc-brand">DSH PLUGIN · SETTINGS CARD</text><text x="56" y="85" class="sc-title">The card is the reference</text>
+  <text x="56" y="119" class="sc-sub">Thirteen fields in three groups, each with its own hint; values are read again at the next decision.</text>
+  <rect x="946" y="45" width="110" height="30" rx="15" fill="#f25a5a" fill-opacity=".12" stroke="#f25a5a" stroke-opacity=".45"/><circle cx="972" cy="60" r="3.5" fill="#ff8989"/><text x="983" y="64.5" class="sc-badge">13 fields</text>
+  <rect x="1072" y="34" width="52" height="52" rx="16" class="sc-tile"/><use href="#dsh-sc-sliders" xlink:href="#dsh-sc-sliders" x="1086" y="48" width="24" height="24" class="sc-icon"/>
+  <text x="56" y="152" class="sc-label">ON THE CARD · 3 GROUPS</text><text x="724" y="152" class="sc-label">OUTSIDE THE CARD</text>
+
+  <!-- Blocking -->
+  <g transform="translate(56 164)">
+    <rect width="640" height="110" rx="18" class="sc-panel"/><rect x="20" y="16" width="36" height="36" rx="12" class="sc-tile"/><use href="#dsh-sc-wall" xlink:href="#dsh-sc-wall" x="28" y="24" width="20" height="20" class="sc-icon"/>
+    <text x="68" y="31" class="sc-section">Blocking</text><text x="68" y="48" class="sc-count">2 switches</text>
+    <rect x="20" y="64" width="294" height="30" rx="10" class="sc-chip"/><text x="32" y="83.5" class="sc-mono">enabled</text>
+    <rect x="326" y="64" width="294" height="30" rx="10" class="sc-chip"/><text x="338" y="83.5" class="sc-mono">factGateEnabled</text>
+  </g>
+
+  <!-- Judgment and release -->
+  <g transform="translate(56 286)">
+    <rect width="640" height="110" rx="18" class="sc-panel"/><rect x="20" y="16" width="36" height="36" rx="12" class="sc-tile"/><use href="#dsh-sc-gauge" xlink:href="#dsh-sc-gauge" x="28" y="24" width="20" height="20" class="sc-icon"/>
+    <text x="68" y="31" class="sc-section">Judgment &amp; release</text><text x="68" y="48" class="sc-count">3 switches and thresholds</text>
+    <rect x="20" y="64" width="192" height="30" rx="10" class="sc-chip"/><text x="32" y="83.5" class="sc-mono">judgeStats</text>
+    <rect x="224" y="64" width="192" height="30" rx="10" class="sc-chip"/><text x="236" y="83.5" class="sc-mono">maxDenies</text>
+    <rect x="428" y="64" width="192" height="30" rx="10" class="sc-chip"/><text x="440" y="83.5" class="sc-mono">strictMode</text>
+  </g>
+
+  <!-- Tier rules -->
+  <g transform="translate(56 408)">
+    <rect width="640" height="224" rx="18" class="sc-panel"/><rect x="20" y="16" width="36" height="36" rx="12" class="sc-tile"/><use href="#dsh-sc-list" xlink:href="#dsh-sc-list" x="28" y="24" width="20" height="20" class="sc-icon"/>
+    <text x="68" y="31" class="sc-section">Tier rules</text><text x="68" y="48" class="sc-count">8 fields</text>
+    <rect x="20" y="64" width="294" height="30" rx="10" class="sc-chip"/><text x="32" y="83.5" class="sc-mono">smallEditChars</text><rect x="326" y="64" width="294" height="30" rx="10" class="sc-chip"/><text x="338" y="83.5" class="sc-mono">bigEditChars</text>
+    <rect x="20" y="102" width="294" height="30" rx="10" class="sc-chip"/><text x="32" y="121.5" class="sc-mono">refSearchTools</text><rect x="326" y="102" width="294" height="30" rx="10" class="sc-chip"/><text x="338" y="121.5" class="sc-mono">refSearchStrictTools</text>
+    <rect x="20" y="140" width="294" height="30" rx="10" class="sc-chip"/><text x="32" y="159.5" class="sc-mono">extraTestDirs</text><rect x="326" y="140" width="294" height="30" rx="10" class="sc-chip"/><text x="338" y="159.5" class="sc-mono">extraDevServerWords</text>
+    <rect x="20" y="178" width="294" height="30" rx="10" class="sc-chip"/><text x="32" y="197.5" class="sc-mono">extraDevRunArgs</text><rect x="326" y="178" width="294" height="30" rx="10" class="sc-chip"/><text x="338" y="197.5" class="sc-mono">extraSecretPatterns</text>
+  </g>
+
+  <!-- Outside the card -->
+  <g transform="translate(724 164)">
+    <rect width="400" height="232" rx="18" class="sc-panel"/><rect x="20" y="16" width="36" height="36" rx="12" class="sc-tile"/><use href="#dsh-sc-key" xlink:href="#dsh-sc-key" x="28" y="24" width="20" height="20" class="sc-icon"/>
+    <text x="68" y="39" class="sc-mono sc-config-title">preflightEnabled</text>
+    <text x="20" y="71" class="sc-note">The only field without a card control.</text><text x="20" y="89" class="sc-note">Its form is registered with auto: false,</text><text x="20" y="107" class="sc-note">so set it in the row's config: block.</text>
+    <rect x="20" y="120" width="360" height="52" rx="10" fill="#0f0d13" stroke="#ffffff" stroke-opacity=".10"/>
+    <text x="34" y="139" class="sc-mono sc-code">config:</text><text x="34" y="158" class="sc-mono sc-code" xml:space="preserve">  preflightEnabled: false</text>
+    <text x="20" y="194" class="sc-note">Off drops only the reference context attached</text><text x="20" y="212" class="sc-note">to read results; the evidence rules stay.</text>
+  </g>
+
+  <!-- Stats panel -->
+  <g transform="translate(724 408)">
+    <rect width="400" height="224" rx="18" class="sc-panel"/><rect x="20" y="16" width="36" height="36" rx="12" class="sc-tile"/><use href="#dsh-sc-eye" xlink:href="#dsh-sc-eye" x="28" y="24" width="20" height="20" class="sc-icon"/>
+    <text x="68" y="39" class="sc-section">Stats panel (read-only)</text>
+    <text x="20" y="71" class="sc-note">Counters per face; a quota release raises a warning.</text>
+    <rect x="20" y="84" width="112" height="30" rx="9" class="sc-chip"/><text x="76" y="103.5" class="sc-mono sc-stat">calls</text><rect x="144" y="84" width="112" height="30" rx="9" class="sc-chip"/><text x="200" y="103.5" class="sc-mono sc-stat">hits</text><rect x="268" y="84" width="112" height="30" rx="9" class="sc-chip"/><text x="324" y="103.5" class="sc-mono sc-stat">asks</text>
+    <rect x="20" y="122" width="112" height="30" rx="9" class="sc-chip"/><text x="76" y="141.5" class="sc-mono sc-stat">allowed</text><rect x="144" y="122" width="112" height="30" rx="9" class="sc-chip"/><text x="200" y="141.5" class="sc-mono sc-stat">skipped</text><rect x="268" y="122" width="112" height="30" rx="9" class="sc-chip"/><text x="324" y="141.5" class="sc-mono sc-stat">slow</text>
+    <rect x="20" y="164" width="360" height="44" rx="10" fill="#f7ad31" fill-opacity=".10" stroke="#f7ad31" stroke-opacity=".38"/>
+    <text x="32" y="181" class="sc-warning">Quota release &gt; 0 → warning:</text><text x="32" y="198" class="sc-warning">targets keep missing evidence</text>
+  </g>
+
+  <!-- Footer -->
+  <g transform="translate(56 648)">
+    <rect width="1068" height="52" rx="14" class="sc-panel"/><rect x="20" y="12" width="3" height="28" rx="1.5" fill="url(#dsh-sc-accent)"/>
+    <text x="35" y="21" class="sc-body">No restart: the next decision reads the new value.</text>
+    <text x="35" y="39" class="sc-note">Defaults, ranges and effects live in the card hints; this page keeps no second field list.</text>
+  </g>
+</svg>
