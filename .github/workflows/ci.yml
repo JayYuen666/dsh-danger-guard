@@ -29,7 +29,7 @@ permissions:
 # packageManager 那枚同源；publish.yml 里另有同一枚字面值（GitHub Actions 没有跨文件的
 # env，两个文件各声明一次是现状，抬版本时两边一起动）。
 env:
-  PNPM_VERSION: 12.11.2
+  PNPM_VERSION: 12.25.1
 jobs:
   gate:
     name: gate (${{ matrix.os }}, node ${{ matrix.node }})
@@ -59,7 +59,7 @@ jobs:
           version: ${{ env.PNPM_VERSION }}
       # registry-url 留空：本仓 CI 不发布，装依赖走包自己的 .npmrc（@jayyuen66 指向公共 npm）。
       # 配上 registry-url 会让 setup-node 生成一份用户级 .npmrc，把 CI 的解析规则改成和开发者不一样。
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
           cache: pnpm
@@ -164,7 +164,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.22.3
           cache: pnpm

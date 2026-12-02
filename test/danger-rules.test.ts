@@ -595,6 +595,7 @@ describe("editDanger：编辑工具的文件路径防线", () => {
     assert.equal(denial.target, SSH_AUTHORIZED_KEYS);
   });
 });
+
 describe("editTargetPath：事实门专用的严格写类规则（与密钥检查的键形规则不同源）", () => {
   it("edit/write 取 file_path，没有 file_path 才回退 path", () => {
     assert.equal(editTargetPath("edit", { file_path: "/w/a.ts" }), "/w/a.ts");
@@ -3757,6 +3758,7 @@ describe("cmdlet 轨 Recurse 单独即灾难级：输入域程序化语料（Rem
 
 describe("sP-E：波浪号用户名形态与无盘符 Windows 形态（SP-E 余项）", () => {
   const pwshDialect: BashDangerOptions = { shellDialect: "windows" };
+
   beforeEach(() => {
     // 与各方言组同一种做法：结论只能由方言给出，不许由平台桩兜。
     platformStub.value = "linux";
@@ -3828,6 +3830,7 @@ describe("sP-E：波浪号用户名形态与无盘符 Windows 形态（SP-E 余�
 
 describe("第 2 轮复核：标记 + 上一跳的漏拦、单枚反斜杠的盘符根、以及两处真空断言", () => {
   const pwshDialect: BashDangerOptions = { shellDialect: "windows" };
+
   beforeEach(() => {
     platformStub.value = "linux";
   });

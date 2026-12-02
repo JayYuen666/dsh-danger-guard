@@ -124,6 +124,7 @@ const SHARED_TARGET_FILE = "/w/src/a.ts";
 
 describe("factGate：强校验状态机", () => {
   let gate: FactGate;
+
   beforeEach(() => {
     gate = new FactGate();
   });

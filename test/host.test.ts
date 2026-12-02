@@ -385,6 +385,7 @@ async function preExecuteOf(
 
 describe("danger-guard host 接线", () => {
   let ctx: MockCtx;
+
   beforeEach(() => {
     ctx = createMockCtx();
     applyPlugin(ctx);
@@ -953,6 +954,7 @@ const editOn = (
 
 describe("危险面闸门的入参防御（非字符串 / 非对象参数）", () => {
   let ctx: MockCtx;
+
   beforeEach(() => {
     ctx = createMockCtx();
     applyPlugin(ctx);
@@ -1010,6 +1012,7 @@ describe("宿主 realpath 参与密钥检查：软链不再是出路", () => {
   let dir: string;
   let realHome: string;
   let link: string;
+
   beforeEach(async () => {
     dir = await mkdtemp(path.join(os.tmpdir(), "dgc-realpath-"));
     realHome = path.join(dir, "real");
@@ -1019,6 +1022,7 @@ describe("宿主 realpath 参与密钥检查：软链不再是出路", () => {
     await writeFile(path.join(realHome, ".ssh", "id_rsa"), "k\n");
     await symlink(path.join(realHome, ".ssh"), path.join(link, "ssh"));
   });
+
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
   });
@@ -1059,6 +1063,7 @@ describe("宿主 realpath 参与密钥检查：软链不再是出路", () => {
 
 describe("取证档位：sigChanged / riskyPath / creatable 三个升档信号", () => {
   let ctx: MockCtx;
+
   beforeEach(() => {
     ctx = createMockCtx();
     applyPlugin(ctx);
@@ -1139,6 +1144,7 @@ describe("取证档位：sigChanged / riskyPath / creatable 三个升档信号",
 
 describe("证据记录下来的键形与签名匹配（判定侧与取证侧同源）", () => {
   let ctx: MockCtx;
+
   beforeEach(() => {
     ctx = createMockCtx();
     applyPlugin(ctx);
@@ -1825,6 +1831,7 @@ describe("read 时点基线：外部改动检测的首次评估盲区闭合", ()
 
 describe("台账键形与写入文本提取（取证链的两个内部投影）", () => {
   let ctx: MockCtx;
+
   beforeEach(() => {
     ctx = createMockCtx();
     applyPlugin(ctx);
@@ -1906,6 +1913,7 @@ describe("台账键形与写入文本提取（取证链的两个内部投影）"
 
 describe("宿主事件契约漂移时的降级（取证器的四类非预期形状）", () => {
   let ctx: MockCtx;
+
   beforeEach(() => {
     ctx = createMockCtx();
     applyPlugin(ctx);

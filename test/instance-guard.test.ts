@@ -49,19 +49,43 @@ describe("claimSingleInstance：同一作用域只让一份走注册面", () => 
     assert.equal(claimSingleInstance(ctx), false, "已有一份时第二份必须让路");
   });
 
-  it("抢锁失败与读到已有实例同解：provide 抛错也只让路，不外抛", () => {
+  it("读与写之间被另一份抢走（provide 抛错且锁名现在读得到）：让路，不外抛", () => {
+    // 竞态形态：`provide` 抛「已注册」，但同一张服务表里确实已经有这把锁 —— 那是真的被抢走，
+    // 结论与「初始就读到在册实例」一致：安静让路，异常不穿出 apply 把 fiber 打成 failed。
     const services = new Map<string, unknown>();
-    // `get` 恒空、但 `provide` 抛错 = 「读与写之间被抢走」那一档。
     const ctx = {
-      get: (): unknown => undefined,
+      get: (name: string): unknown => services.get(name),
       reflect: {
         provide: (name: string): unknown => {
+          // 先写进表再抛：模拟「别人刚好在这一瞬间注册成功」。
+          services.set(name, { held: true });
           throw new Error(`service "${name}" has been registered`);
         },
       },
     };
     assert.equal(claimSingleInstance(ctx), false, "抢不到锁就是让路，异常不该穿出去");
-    assert.equal(services.size, 0);
+    assert.equal(services.has(INSTANCE_LOCK_KEY), true, "让路的判据是锁名读得到，不是抛了什么");
+  });
+
+  it("provide 因别的原因失败（锁名读不到）：原样上抛，不安静关掉整份插件", () => {
+    // fiber 已 dispose / 键非法 / cordis 内部错误都走这条。把它们读成「已有一份在册」的结果是
+    // 整份插件一个能力都不注册、且没有任何诊断 —— 比让 fiber 带真实错因落 failed 更难排查。
+    const boom = new Error("context has been disposed");
+    const ctx = {
+      get: (): unknown => undefined,
+      reflect: {
+        provide: (): unknown => {
+          throw boom;
+        },
+      },
+    };
+    let caught: unknown;
+    try {
+      claimSingleInstance(ctx);
+    } catch (error) {
+      caught = error;
+    }
+    assert.equal(caught, boom, "上抛的必须是 provide 那一手的原始错因，不是包装件");
   });
 
   it("没有 get 面：按能力缺席放行（拦下来等于把闸门关掉）", () => {

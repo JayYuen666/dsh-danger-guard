@@ -1,3 +1,12 @@
+## 0.1.25
+
+shared 经 catalog 抬到 `^0.3.3`（两份 README 与第三方声明同步）；开发工具链 catalog 与 CI 同步到当期现量（oxfmt 0.81.0 / oxlint 1.96.0 / vite 8.4.1，pnpm 12.25.1）。
+
+设置卡在保存请求在途期间仍允许编辑，因此「保存成功」不再无差别清空越界集。`useInvalidFields().clear()` 现接受 `{ guard }`：传入发起保存那一刻的 `invalid.fields` 引用，若期间有人上报过越界（集合引用变了），这次清空整次作废——集合与 `resetToken` 都不动，用户新敲的越界草稿与保存门禁一起保住；期间没人动过则照旧清空并把数字框重置回已提交值。`<button onClick={state.clear}>` 会把事件对象当第一位传入，所以参数是选项对象而不是位置参数。
+
+### Tests
+
+- `test/instance-guard.test.ts` 的单实例锁用例按 shared 0.3.3 的 `claimInstance` 契约拆成两条：`provide` 抛错但锁名随后读得到（读与写之间被另一份抢走）→ 安静让路；`provide` 抛错且锁名读不到（fiber 已 dispose / 键非法）→ 原样上抛，异常实例保持同一性，不把整份插件安静关掉。
 ## 0.1.24
 
 检索工具的在位探测改读根注册表的 `get` + `getAll`：PTC 根只枚举 `run_code`，程序绑定不在那份枚举里，因此单条 `run_code` 或枚举能力缺失/抛错时一律按 unknown 放行；`refSearchTools` 的名单与由其派生的 `criteria` 不再按根枚举过滤，避免把 PTC 里真实存在的检索绑定从拒绝理由与引用取证中一起丢掉。Native 根仍按 `get(name)` 判在不在。

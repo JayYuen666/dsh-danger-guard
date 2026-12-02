@@ -33,6 +33,7 @@ describe("selfWritesStillPresent：内容自证的读取上限", () => {
     const dir = await tempDir();
     const file = path.join(dir, "big.txt");
     await writeFile(file, `needle\n${"x".repeat(OVERSIZE_BYTES)}`);
+
     expect(selfWritesStillPresent(file, "needle")).toBeUndefined();
   });
 
@@ -41,9 +42,12 @@ describe("selfWritesStillPresent：内容自证的读取上限", () => {
     const needle = "needle";
     const exact = path.join(dir, "exact.txt");
     await writeFile(exact, `${needle}${"x".repeat(MAX_SELF_PROOF_BYTES - needle.length)}`);
+
     expect(selfWritesStillPresent(exact, needle)).toBe(true);
+
     const overByOne = path.join(dir, "over-by-one.txt");
     await writeFile(overByOne, `${needle}${"x".repeat(MAX_SELF_PROOF_BYTES + 1 - needle.length)}`);
+
     expect(selfWritesStillPresent(overByOne, needle)).toBeUndefined();
   });
 
@@ -51,6 +55,7 @@ describe("selfWritesStillPresent：内容自证的读取上限", () => {
     const dir = await tempDir();
     const file = path.join(dir, "small.txt");
     await writeFile(file, "before needle after\n");
+
     expect(selfWritesStillPresent(file, "needle")).toBe(true);
     expect(selfWritesStillPresent(file, "missing")).toBe(false);
   });
@@ -59,11 +64,13 @@ describe("selfWritesStillPresent：内容自证的读取上限", () => {
     const dir = await tempDir();
     const file = path.join(dir, "empty-write.txt");
     await writeFile(file, "anything\n");
+
     expect(selfWritesStillPresent(file, "")).toBeUndefined();
   });
 
   it("读不到正文（目录或缺失路径）⇒ false，不把读失败当成自证", async () => {
     const dir = await tempDir();
+
     expect(selfWritesStillPresent(dir, "needle")).toBe(false);
     expect(selfWritesStillPresent(path.join(dir, "absent.txt"), "needle")).toBe(false);
   });

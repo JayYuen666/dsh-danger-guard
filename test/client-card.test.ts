@@ -536,6 +536,7 @@ describe("danger-guard 设置卡", () => {
   let win: Window;
   let container: HTMLElement;
   let root: Root | null = null;
+
   beforeEach(() => {
     win = new Window();
     const globals = globalThis as unknown as Record<string, unknown>;
@@ -559,6 +560,7 @@ describe("danger-guard 设置卡", () => {
     container = win.document.createElement("div") as unknown as HTMLElement;
     (win.document.body as unknown as { append: (child: unknown) => void }).append(container);
   });
+
   afterEach(async () => {
     if (root !== null) {
       await act(async () => {
@@ -602,6 +604,8 @@ describe("danger-guard 设置卡", () => {
     // 首个快照受理前 value 是 undefined（官方契约），cardStore 会把它落成 {}；
     // status 现在由官方类型交出，直接读即可（原先要 `as { status: string }` 再取）。
     const scope = makeScope(snap({ status, writable: true, value: undefined }), calls);
+    // 测试辅助函数在组件树外构造卡片适配 hook，调用次数与顺序由桩件固定。
+    // oxlint-disable-next-line react/rules-of-hooks -- 组件树外的测试驱动
     const useCard = useCardOf({
       status: scope.getSnapshot().status,
       writable: true,
