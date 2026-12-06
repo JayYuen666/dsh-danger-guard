@@ -228,6 +228,7 @@ describe("topLines：排序与裁剪", () => {
     );
     // 类型上收不住"调用方漏传"：`limit: number` 在运行期仍可能收到 undefined（JS 调用方或
     // 上游可选字段忘了判），那一支必须与 0 同形，而不是让 slice 自己解释 undefined。
+    // type-escape: 类型上收不住调用方漏传，用 undefined 冒充 number 触达运行期兜底分支，不改签名
     const missing = undefined as unknown as number;
     assert.deepEqual(topLines(counts, missing), [], "漏传按空表处理");
   });

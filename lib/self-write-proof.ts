@@ -62,6 +62,7 @@ export function selfWritesStillPresent(targetPath: string, written: string): boo
     } catch {
       // stat 读不到与读正文失败是同一档：都交回 false，不把"没读成"当成"还在"。
       result = false;
+      return result;
     }
   }
   return result;

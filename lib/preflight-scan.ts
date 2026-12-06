@@ -27,7 +27,7 @@ import { fillTemplate } from "./messages.ts";
 import type { DangerGuardMessages } from "./messages.ts";
 // 官方文件系统接口（type-only：dsh-fs 是 devDependency，产物里不出现对它的运行时引用）。
 // 本文件**不再 import 任何 node:fs** —— 理由见下面 PreflightFs 那条注释。
-import type { FileSystem, FsPathInfo, FsTarget } from "@deepseek-ai/dsh-fs";
+import type { FileSystem, FsPathInfo, FsTarget, FsVersion } from "@deepseek-ai/dsh-fs";
 
 /**
  * 预检用到的宿主 fs 面 = 官方 `FileSystem` 的本包调用点投影（只 `Pick` 真用的六位，
@@ -49,6 +49,28 @@ export type PreflightFs = Pick<
   FileSystem,
   "resolve" | "stat" | "lstat" | "listDir" | "readByteRange" | "processPath"
 >;
+
+/**
+ * 目标的版本位（后端给的 opaque token，本包不解析也不比较内容，只判"变没变"）。
+ * `undefined` 把"目标缺席"与"探不到"并成一档：两者都意味着下一次还要重新问一遍，
+ * 而不是拿旧结果充数。与扫描读取同一条纪律：任何失败都只表示"这一趟探不到"，
+ * 不写错误码白名单（覆盖率 100% 的门禁下，按码分支必然留下一条永远走不到的支路）。
+ */
+export async function targetVersionOf(
+  fs: PreflightFs,
+  targetN: string,
+  signal: AbortSignal,
+): Promise<FsVersion | undefined> {
+  let version: FsVersion | undefined;
+  try {
+    const target = await fs.resolve(targetN, { signal });
+    const info = await fs.stat(target, signal);
+    version = info?.version;
+  } catch {
+    return undefined as FsVersion | undefined;
+  }
+  return version;
+}
 
 /** 引用扫描最多**读**多少个文件（超出即停）；真实扫过的数量会随证据报给模型，不装成"扫完了"。 */
 export const PREFLIGHT_MAX_FILES = 256;
@@ -306,19 +328,22 @@ function collectFindings(rel: string, text: string, ctx: ScanCtx): void {
  *  **读不动**（权限 / 断链 / 后端拒绝）则把整趟标成未完成——那一份没看过，就不能再说
  *  "已扫范围内没有任何引用者"。 */
 async function scannableText(ctx: ScanCtx, item: ScanItem): Promise<string | undefined> {
-  let bytes: Uint8Array | undefined;
-  try {
-    // 多读 1 字节用来判「被截断」：`entry.size` 缺失时（目录项没带 size），只读
-    // PREFLIGHT_MAX_BYTES 分不出「整份读完」与「只读了前 64KB」，半份内容会被当成
-    // 完整扫描、`complete` 仍为 true。超限一律按「没读成正文」处理（走 unread 面）。
-    bytes = await ctx.fs.readByteRange(
-      item.target,
-      { offset: 0, length: PREFLIGHT_MAX_BYTES + 1 },
-      ctx.signal,
-    );
-  } catch {
-    ctx.state.capped = true;
-  }
+  const read = async (): Promise<Uint8Array | undefined> => {
+    try {
+      // 多读 1 字节用来判「被截断」：`entry.size` 缺失时（目录项没带 size），只读
+      // PREFLIGHT_MAX_BYTES 分不出「整份读完」与「只读了前 64KB」，半份内容会被当成
+      // 完整扫描、`complete` 仍为 true。超限一律按「没读成正文」处理（走 unread 面）。
+      return await ctx.fs.readByteRange(
+        item.target,
+        { offset: 0, length: PREFLIGHT_MAX_BYTES + 1 },
+        ctx.signal,
+      );
+    } catch {
+      ctx.state.capped = true;
+      return undefined as Uint8Array | undefined;
+    }
+  };
+  const bytes = await read();
   return bytes === undefined || bytes.length > PREFLIGHT_MAX_BYTES || bytes.includes(0)
     ? undefined
     : decodeText(bytes);

@@ -137,6 +137,7 @@ if (invokedDirectly(import.meta.filename)) {
   try {
     await main();
   } catch (error) {
+    // gates-allow: 构建脚本的失败出口是 exitCode=1；模块顶层没有可返回的调用栈
     console.error(error);
     process.exitCode = 1;
   }

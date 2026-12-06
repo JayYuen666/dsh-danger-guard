@@ -82,6 +82,7 @@ export async function mountLedgerReader(
         try {
           await ready.dispose();
         } catch (error) {
+          // gates-allow: 释放失败只记 warn；卸载链路不能因一次 dispose 抛错中断
           console.warn(`[danger-guard] sessionProjections dispose failed: ${String(error)}`);
         }
       })();
@@ -122,6 +123,7 @@ export async function mountLedgerReader(
     // 卸载收尾没挂上：读口已经发布，必须自己撤下并释放，否则插件卸载后仍参与判定。
     face.publish(undefined);
     release();
+    // gates-allow: 注册失败已撤下读口并释放，只记 warn；不能把异常抛给装载器
     console.warn(
       `[danger-guard] sessionProjections effect registration failed, reader withdrawn: ${String(error)}`,
     );

@@ -211,6 +211,7 @@ const THIRD_PARTY_NOTICES = "THIRD_PARTY_NOTICES.md";
  * @returns manifest 本体与 `files` 展开后的集合（含发布器无条件附带的件）
  */
 async function readSurface(): Promise<{ manifest: Manifest; shipped: Set<string> }> {
+  // type-escape: JSON.parse 回的是 any，manifest 形状由发布契约定义，读进来先经 unknown 收成 Manifest 再逐项断言
   const manifest = JSON.parse(
     await readFile(path.join(pkgDir, "package.json"), "utf8"),
   ) as unknown as Manifest;

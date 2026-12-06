@@ -4,7 +4,7 @@
 // 独立成模块既让规则表靠近文件行数上限时还能加规则，也让 gh 的匹配只依赖命令词，
 // 不必把整份 shell 判定链拖进来。
 
-import type { BashVerdict } from "./danger-rules.ts";
+import type { BashVerdict } from "./verdict-types.ts";
 import type { ShellToken } from "./command-segments.ts";
 
 /** `gh` 的远端破坏子命令对（`repo delete`、`release delete`…）。 */

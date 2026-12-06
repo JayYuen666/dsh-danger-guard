@@ -75,7 +75,7 @@ async function probeStat(targetPath: string): Promise<Stats | undefined> {
   try {
     info = await stat(targetPath);
   } catch {
-    info = undefined;
+    return undefined as Stats | undefined;
   }
   return info;
 }
@@ -86,7 +86,7 @@ async function probeLstat(targetPath: string): Promise<Stats | undefined> {
   try {
     info = await lstat(targetPath);
   } catch {
-    info = undefined;
+    return undefined as Stats | undefined;
   }
   return info;
 }

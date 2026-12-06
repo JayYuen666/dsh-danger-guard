@@ -112,6 +112,7 @@ function packageNameOf(pkgDir: string): string {
     }
   } catch {
     // 落到 unknown：包名只用于错误信息，不该让门禁红在 package.json 的语法上。
+    return "unknown";
   }
   return "unknown";
 }

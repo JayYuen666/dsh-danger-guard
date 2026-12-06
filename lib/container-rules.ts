@@ -4,7 +4,7 @@
 // `kubectl get pod delete` 都不是删除操作。全局旗标的独立取值（`--context prod`）
 // 要在定位子命令前跳掉，否则值会被误认成子命令。
 
-import type { BashDenialKey } from "./danger-rules.ts";
+import type { BashDenialKey } from "./verdict-types.ts";
 
 /** 选项终止符：之后的词一律按位置参数读，不再当旗标。 */
 const OPTION_TERMINATOR = "--";

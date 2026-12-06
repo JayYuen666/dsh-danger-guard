@@ -56,6 +56,7 @@ describe("同一份密钥模式清单不再重编", () => {
         builds += 1;
       }
     }
+    // type-escape: 用计数子类替身顶掉全局 RegExp，子类构造签名与 RegExpConstructor 不同，只能整体重铸；替身只为统计编译次数
     globalThis.RegExp = CountingRegExp as unknown as RegExpConstructor;
     try {
       partitionSecretPatterns(list);

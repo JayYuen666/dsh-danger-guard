@@ -43,6 +43,7 @@ type PreDecision = Awaited<ReturnType<Parameters<Events["tools/pre-execute"]>[1]
 async function runPreExecute(ctx: MockCtx, exec: unknown): Promise<PreDecision> {
   const listeners = ctx.disposedHandlers.get("tools/pre-execute") ?? [];
   assert.equal(listeners.length, 1, "pre-execute 监听器已注册（apply 之后才该调用）");
+  // type-escape: mock 的监听器表存的是 unknown，测试要按真实宿主的 (exec, next) 瀑布签名调用它，故整体重铸
   const listener = listeners.at(0) as unknown as (
     exec: unknown,
     next: () => Promise<PreDecision>,

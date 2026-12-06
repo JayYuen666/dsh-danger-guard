@@ -21,6 +21,7 @@ import {
   ancestorLevelsOf,
   renderRefsBlock,
   scanReferences,
+  targetVersionOf,
 } from "../lib/preflight-scan.ts";
 import type { PreflightFs, RefScan, ScanRequest } from "../lib/preflight-scan.ts";
 import { MESSAGES, fillTemplate } from "../lib/messages.ts";
@@ -405,5 +406,33 @@ describe("引用扫描器：预算到顶与证据块的三条完成度分支", (
       root: baseScan.root,
     });
     assert.ok(text.includes(expected), "未扫完要说明'以上只是已扫范围'");
+  });
+});
+
+describe("目标版本探针", () => {
+  it("resolve / stat 任一抛错 ⇒ undefined（版本缺席，不是拿旧结果充数）", async () => {
+    const { signal } = new AbortController();
+    const resolveFails = localFsFace({ resolveThrows: "backend refuses resolve" });
+    const statFails = localFsFace({ statThrows: "backend refuses stat" });
+    assert.equal(await targetVersionOf(resolveFails, "/tmp/dg-version.ts", signal), undefined);
+    assert.equal(await targetVersionOf(statFails, "/tmp/dg-version.ts", signal), undefined);
+  });
+
+  it("stat 探得到 ⇒ 交出它的 version（目标缺席时同样是 undefined）", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "dg-version-"));
+    const target = path.join(root, "versioned.ts");
+    try {
+      await writeFile(target, "export const v = 1;\n");
+      const { signal } = new AbortController();
+      const version = await targetVersionOf(localFsFace(), target, signal);
+      assert.equal(typeof version, "string", "真文件必须给出后端版本位");
+      assert.equal(
+        await targetVersionOf(localFsFace(), path.join(root, "absent.ts"), signal),
+        undefined,
+        "目标缺席与探不到并档：都是 undefined",
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 });

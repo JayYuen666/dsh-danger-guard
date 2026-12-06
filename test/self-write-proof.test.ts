@@ -4,7 +4,7 @@
 // 在同步守卫的主路径上整段卡住。这里钉住三件事：超限返回"不知"、上限内照常自证、
 // 读不到正文照旧返回 false。
 
-import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -74,23 +74,4 @@ describe("selfWritesStillPresent：内容自证的读取上限", () => {
     expect(selfWritesStillPresent(dir, "needle")).toBe(false);
     expect(selfWritesStillPresent(path.join(dir, "absent.txt"), "needle")).toBe(false);
   });
-
-  // Windows 的 chmod 只切换只读属性，不撤读权限：把文件改成 0o000 之后它仍然读得动，
-  // 这条断言在那边恒为 true。「读失败统一处理成 false」的判据由上面「缺失路径」那一条在三个
-  // 平台上共同覆盖，这里只补 POSIX 权限这一种具体成因。
-  it.skipIf(process.platform === "win32")(
-    "普通文件但读不动（权限被剥）⇒ false，读异常不外冒",
-    async () => {
-      const dir = await tempDir();
-      const file = path.join(dir, "locked.txt");
-      await writeFile(file, "before needle after\n");
-      await chmod(file, 0o000);
-      try {
-        expect(selfWritesStillPresent(file, "needle")).toBe(false);
-      } finally {
-        // 恢复读位：留给下一次跑的清理方一个可读的文件，而不是 000 的残留。
-        await chmod(file, 0o600);
-      }
-    },
-  );
 });

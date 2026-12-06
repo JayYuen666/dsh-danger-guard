@@ -40,7 +40,7 @@ import type { Context, Events } from "@deepseek-ai/cordis";
 // 官方工具契约（type-only）：`ctx.tools` 的宿主服务与 guard 谓词收到的执行上下文都直接从
 // `ToolRuntime` / `ToolExecution` 上取（见下方 GuardService / GuardExecution），本文件一个字
 // 都不再重述它们的签名。dsh-tools 是 devDependency，产物里不能出现对它的运行时引用。
-import type { ToolExecution, ToolRuntime } from "@deepseek-ai/dsh-tools";
+import type { ToolEnvironmentTarget, ToolExecution, ToolRuntime } from "@deepseek-ai/dsh-tools";
 import type { SettingsForms } from "@deepseek-ai/dsh-settings";
 // 官方文件系统接口（type-only）：预检的取证 I/O 全部走它，不再假定"本地盘就是工具的那个执行世界"
 //（理由见 lib/preflight-scan.ts 的 PreflightFs 注释）。本包只读六位，故连类型一起用投影；
@@ -144,7 +144,7 @@ import type {
 // 扫描起点与匹配词**不在**那边算：root 用本文件的 projectRootOf（与拒绝理由里的检索起点
 // 同一枚），needles 用本文件的 buildStems/MIN_STEM（与门禁记录的引用签名同一条规则）——
 // 这两处一旦各自另算，"预检扫的"与"门禁认的"就成了两套，模型照提示做也拿不到凭证。
-import { renderAttach, scanReferences } from "./lib/preflight-scan.ts";
+import { renderAttach, scanReferences, targetVersionOf } from "./lib/preflight-scan.ts";
 import type { PreflightFs, RefScan } from "./lib/preflight-scan.ts";
 // 台账容量与 LRU 写入规则唯一来源在 lib/lru.ts（host 这几张表与官方真实路径表共用一条上限）。
 import { lruPut } from "./lib/lru.ts";
@@ -256,7 +256,7 @@ type OfficialAgent = NonNullable<ToolExecution["agent"]>;
  *    `OfficialAgent` 交出，官方任一环改名即在此编译不过），值域换成 `SessionLogFace`。
  *  `agent` / `session` 留可选是本包对**跨进程边界**的规则（官方 `agent?: Agent` 本就可选，
  *  无 agent 的执行体确实存在；会话是否交得出来只能运行时判），不是替宿主重新裁定必选性。 */
-type GuardExecution = Pick<ToolExecution, "name" | "arguments"> & {
+type GuardExecution = Pick<ToolExecution, "name" | "arguments" | "environment"> & {
   /** 调用方 agent 链（ToolExecution.agent），会话隔离取证用。
    *  session 面见 SessionLogFace：真实 session 有 snapshotEvents（quality-gate 同款），
    *  证据判定（read/grep 过目标文件）靠扫描会话历史得到。 */
@@ -1127,7 +1127,17 @@ const nonEmptyStr = (value: unknown): string | undefined =>
  *  取法次序：服务在场且给出非空串 ⇒ 用它；否则退回 `header.cwd`（没换过目录的会话
  *  两者同值，宿主没装那个 bundle 时这是唯一读数）。整趟 guard 调用只算一次（见
  *  `GuardRuntime.cwd`），上报侧另算的那次落在拒绝/通过这种低频路径上。 */
-function effectiveCwdOf(svc: HostCtx, session: SessionLogFace | undefined): string | undefined {
+function effectiveCwdOf(
+  svc: HostCtx,
+  session: SessionLogFace | undefined,
+  target?: ToolEnvironmentTarget,
+): string | undefined {
+  // 远端目标：路径归一必须用**那台机器**的 cwd，宿主本地的 workingDirectory / header.cwd
+  // 在这里是另一台机器的路径。目标在场即独占判据，不再回退本地读数——回退会把远端相对
+  // 密钥路径按本地目录判，正好是这条守卫要避免的漏拦/误拦。
+  if (target !== undefined) {
+    return nonEmptyStr(target.cwd);
+  }
   const raw: unknown = svc.get?.("workingDirectory");
   if (session === undefined || !isWorkingDirectory(raw)) {
     return nonEmptyStr(session?.header?.cwd);
@@ -1913,7 +1923,7 @@ function tryRealpath(absolute: string): string | undefined {
   try {
     result = realpathSync(absolute);
   } catch {
-    result = undefined;
+    return undefined as string | undefined;
   }
   return result;
 }
@@ -2358,28 +2368,6 @@ const scanQuarantineOf = (cfg: Config): ((file: string) => boolean) => {
 };
 
 /**
- * 目标的版本位（后端给的 opaque token，本包不解析也不比较内容，只判"变没变"）。
- * `undefined` 把"目标缺席"与"探不到"并成一档：两者都意味着下一次还要重新问一遍，
- * 而不是拿旧结果充数。
- */
-async function targetVersionOf(
-  fs: PreflightFs,
-  targetN: string,
-  signal: AbortSignal,
-): Promise<FsVersion | undefined> {
-  let version: FsVersion | undefined;
-  try {
-    const target = await fs.resolve(targetN, { signal });
-    const info = await fs.stat(target, signal);
-    version = info?.version;
-  } catch {
-    // 与扫描读取同一条纪律：任何失败都只表示"这一趟探不到"，不写错误码白名单
-    // （覆盖率 100% 的门禁下，按码分支必然留下一条永远走不到的支路）。
-  }
-  return version;
-}
-
-/**
  * 引用扫描（A 面用）：同会话同目标、且目标版本未变时吃缓存，否则现扫并回填。
  * 只有**跑成的**那一趟进缓存（被预算截断的也算跑成，完成度位随结果一起存）；取消/墙钟
  * 掐断的一趟不进——缓存它等于把一次取消扩散成后续所有读取的降级。
@@ -2549,7 +2537,7 @@ function preflightRequestFactory(wiring: PreflightWiring): PreflightRequestOf {
           session,
           cfg: settingsConfig(svc),
           messages: messages(),
-          cwd: effectiveCwdOf(svc, session),
+          cwd: effectiveCwdOf(svc, session, exec.environment),
           ledger: ledgerBox.value,
           present,
           fs,
@@ -2580,6 +2568,7 @@ async function preflightOnPreExecute(
     try {
       decision = (await confirmOf(exec)) ?? downstream;
     } catch (error: unknown) {
+      // gates-allow: 预检失败只能撤回本层补充、保留下游 allow；异常冒出去会断整条瀑布
       console.warn(PREFLIGHT_WARN, error);
     }
   }
@@ -2604,6 +2593,7 @@ async function preflightOnPostExecute(
   try {
     settleRead(exec, result.isError, downstream.kind === "block");
   } catch (error: unknown) {
+    // gates-allow: 结算失败只记 warn，不能让下面的引用面附加整段消失
     console.warn(PREFLIGHT_WARN, error);
   }
   let req: ReturnType<PreflightRequestOf> | undefined;
@@ -2611,6 +2601,7 @@ async function preflightOnPostExecute(
     try {
       req = reqOf(exec);
     } catch (error: unknown) {
+      // gates-allow: 取不到请求面就按“没有请求面”继续，后面的附加逻辑仍要执行
       console.warn(PREFLIGHT_WARN, error);
     }
   }
@@ -2620,6 +2611,7 @@ async function preflightOnPostExecute(
       const context = await attachRefsOnRead(req);
       decision = context === undefined ? downstream : attachContext(downstream, context);
     } catch (error: unknown) {
+      // gates-allow: 附加失败保留下游决定，异常不能从这里冒回宿主事件总线
       console.warn(PREFLIGHT_WARN, error);
     }
   }
@@ -2662,7 +2654,7 @@ function readObservationSettler(svc: HostCtx): SettleReadObservation {
     }
     // cwd 与 guard 时点那次（recordReadObservation）**必须同源**：两处各自现取时，中间夹
     // 一次 `cd` 就会把提交写到另一个键上，暂存永远配不上（见 effectiveCwdOf 的注释）。
-    const cwd = effectiveCwdOf(svc, session);
+    const cwd = effectiveCwdOf(svc, session, exec.environment);
     for (const target of targets) {
       settleReadOf(session, target, cwd, isError, blocked);
     }
@@ -2683,7 +2675,7 @@ interface GuardWiring {
  *  于是"拦了这条"与"报的是哪个会话/目录"不可能对不上。 */
 const reportContextOf = (wiring: GuardWiring, exec: GuardExecution): ReportContext => ({
   get: (name) => wiring.svc.get?.(name),
-  cwd: effectiveCwdOf(wiring.svc, exec.agent?.session),
+  cwd: effectiveCwdOf(wiring.svc, exec.agent?.session, exec.environment),
   sessionId: exec.agent?.session?.id,
 });
 
@@ -2843,7 +2835,7 @@ function confirmFactory(
     // 档位事实每趟现读（用户随时能换预设）：`confirm` 只在这些档位上被问到，
     // 而"这一档还能不能问"由 `lib/mode-policy.ts` 的 `askable` 位决定。
     const facts = policyFactsOf(svc, exec.agent?.session, false);
-    const cwd = effectiveCwdOf(svc, exec.agent?.session);
+    const cwd = effectiveCwdOf(svc, exec.agent?.session, exec.environment);
     // 覆盖后的 `rmrf` 可能从 `deny` 降成 `allow`；扫描与过滤必须吃**同一份**实际处置，
     // 否则这里会选出一枚 `deny` 键而不问，guard 随后又把它放行，后段没人看。guard 里
     // 用的也是同一个工厂、同一组宿主服务与同一条 `effectiveCwdOf` 规则，所以两处结论一致。
@@ -2851,7 +2843,8 @@ function confirmFactory(
       exec.agent?.session,
       cwd,
       facts,
-      sandboxAppliesTo(exec.name, args, facts.mode),
+      // 远端目标不在这台机器的沙箱里：本地 sandbox 档位不得给 rmrf 让路。
+      exec.environment === undefined && sandboxAppliesTo(exec.name, args, facts.mode),
     );
     // 与 guard 同一条调用面归一：terminal_send 的 text 折成 command、MCP shell 的 command
     // 折成 bash/pwsh 调用面、方言按工具身份/平台给。
@@ -3202,7 +3195,7 @@ export function apply(ctx: Context): void {
       // 工作目录每趟调用取一次（服务读数本身是同步的，见 effectiveCwdOf 的注释）：
       // 宿主 `cd` / `working_directory` 之后这里就跟到新的目录，相对目标的归一化才不会
       // 停在会话创建时那一级。
-      cwd: effectiveCwdOf(svc, exec.agent?.session),
+      cwd: effectiveCwdOf(svc, exec.agent?.session, exec.environment),
       ledger: ledgerBox,
       present,
     };
@@ -3240,7 +3233,7 @@ export function apply(ctx: Context): void {
         exec.agent?.session,
         rt.cwd,
         facts,
-        sandboxAppliesTo(name, args, facts.mode),
+        exec.environment === undefined && sandboxAppliesTo(name, args, facts.mode),
       );
       // 命令行工具的调用面归一（terminal_send 的 text → command + 终端后端默认 shell 的方言）：
       // bash 闸与需确认档共用这一份，否则「guard 拦得住、审批看不见」会在新工具名上重演。

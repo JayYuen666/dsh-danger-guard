@@ -5,7 +5,7 @@
 // 缺 effect/provide/fiber 形状不对、settings.configure 不在）只能在这里逐条打中。
 // 那几条支路是本包的 fail-safe 说明：本条目抛错只让**设置页**没掉，闸门在另一个条目里。
 //
-// ⚠ 本包的覆盖率门禁是四项 100%（vitest.config.ts，公共配置在 shared/config/vitest.base.ts）：安全闸门上"测不到的分支"就是
+// ⚠ 本包的覆盖率门禁（`gates` 的 `coverage` 门）要求四项 100%：安全闸门上"测不到的分支"就是
 //    "没验证过的放行/拒绝路径"，所以这里不做任何豁免。
 import { describe, it, beforeEach } from "vitest";
 import assert from "node:assert/strict";
@@ -29,6 +29,7 @@ function refsFrom(live: Record<string, unknown>): ConfigRefs {
   for (const key of Object.keys(BUILTIN_BASE)) {
     refs[key] = { get: () => live[key] };
   }
+  // type-escape: refsFrom 造的是最小引用面（只有 get），真实 ConfigRefs 每项还有别的成员，按结构收口给调用方
   return refs as unknown as ConfigRefs;
 }
 
@@ -206,6 +207,7 @@ describe("danger-guard 设置条目（settings-host.ts）", () => {
         `非对象的值面（${String(bad)}）同样当场点名`,
       );
     }
+    // type-escape: 要删掉一个字段来造缺字段负例，ConfigRefs 必填面不让删，先收成可变 Record
     const partial = refsFrom(live) as unknown as Record<string, unknown>;
     delete partial["refSearchTools"];
     assert.throws(
@@ -215,6 +217,7 @@ describe("danger-guard 设置条目（settings-host.ts）", () => {
       /reference surface/u,
       "缺字段同样过不了值面守卫",
     );
+    // type-escape: 要往引用面塞类型不符的值造负例，正常类型不允许，故收成 Record 再写
     const brokenField = refsFrom(live) as unknown as Record<string, unknown>;
     brokenField["maxDenies"] = 3;
     assert.throws(
@@ -230,6 +233,7 @@ describe("danger-guard 设置条目（settings-host.ts）", () => {
 
   it("值形状齐但 get() 抛错 ⇒ apply 阶段点名，不拖到第一次工具调用", () => {
     const { ctx } = createSettingsCtx();
+    // type-escape: 要把某项 get 换成抛错版本造负例，ConfigRefs 的成员类型不允许，故收成 Record 再赋值
     const refs = refsFrom(live) as unknown as Record<string, { get: () => unknown }>;
     refs["maxDenies"] = {
       get: (): unknown => {

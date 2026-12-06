@@ -72,7 +72,7 @@
 而「比对结论被推翻时发布物里没有上游许可文本」是实质性合规缺口。以下为上游仓库 LICENSE
 的逐字原文：
 
-```
+```text
 MIT License
 
 Copyright (c) 2026 Affaan Mustafa

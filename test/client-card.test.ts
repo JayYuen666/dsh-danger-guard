@@ -32,6 +32,7 @@ import type { ConfigForm, ConfigFormSnapshot } from "@deepseek-ai/dsh-client-ui-
 import type { Context } from "@deepseek-ai/cordis";
 import type { BuiltInLocaleId } from "@deepseek-ai/dsh-client-locale/client";
 import type { LocaleDictOf } from "@deepseek-ai/dsh-client-ui-slots/client";
+import type { StatsSnapshot } from "../lib/stats-shape.ts";
 // 假件的入参按 `apply` 的官方 ClientCtx 投影来 checked（`Parameters<typeof …>[0]`）：
 // type-only，不给本文件加运行时依赖（卡片仍是下面按需 dynamic import 的，happy-dom 全局
 // 得先就位）。
@@ -54,6 +55,8 @@ const EXTRA_WORDS_SELECTOR = '[data-field="extraDevServerWords"]';
 
 /** React 挂在元素上的 props 键前缀（取它才能直接驱动 onChange）。 */
 const REACT_PROPS_KEY_PREFIX = "__reactProps$";
+const PANEL_SECTION = "conversation.session.panel.section";
+const MAX_DENIES_FIELD = "maxDenies";
 /** 取到上述键之后的断言消息（三处同一句话）。 */
 const REACT_PROPS_FOUND_MESSAGE = "拿到 React props";
 
@@ -104,6 +107,7 @@ async function patchRows(): Promise<PatchRow[]> {
  * 同时钉住清单里恰有一条、且 profile 的 link 目标就是本目录（避免比到残留副本）。
  */
 async function profileBundleName(): Promise<string> {
+  // type-escape: package.json 读进来是外部 JSON 形状，测试断言 name 字段前没有类型来源，只能经 unknown 收成本用例自己的形状
   const own = JSON.parse(await readFile(path.join(PKG_DIR, "package.json"), "utf8")) as unknown as {
     name?: unknown;
   };
@@ -158,6 +162,33 @@ function fillTemplate(text: string, params: Record<string, unknown>): string {
     }
     return typeof value === "string" ? value : "";
   });
+}
+
+/** 让 React 的微任务队列走完；一条保存路径最多十几个串行 await。 */
+async function settle(): Promise<void> {
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+}
+
+interface Deferred<Value> {
+  readonly promise: Promise<Value>;
+  resolve: (value: Value) => void;
+  reject: (reason: unknown) => void;
+}
+
+function deferred<Value>(): Deferred<Value> {
+  const { promise, resolve, reject } = Promise.withResolvers<Value>();
+  return { promise, resolve, reject };
 }
 
 /**
@@ -239,6 +270,8 @@ interface DgCardHandlers {
   useCard: <Out>(selector: (snapshot: CardView) => Out) => Out;
   set: (field: string, value: unknown) => Promise<void>;
   unset: (field: string) => Promise<void>;
+  /** 部署装了 Remote 面时 apply 才下发；缺席时卡片显示「读不到」。 */
+  readStats?: () => Promise<StatsSnapshot>;
 }
 
 /** 造一个 useCard 替身（框架把注入的 hooks.card 映射成这个 prop）。 */
@@ -305,7 +338,7 @@ function guardUndeclaredServices<Shape extends object>(target: Shape): Shape {
   });
 }
 
-async function loadCard(): Promise<{
+async function loadCard(options: { remote?: boolean } = {}): Promise<{
   DgCardForTest: React.ComponentType<DgCardHandlers>;
   makeScope: (
     initial: Snap,
@@ -325,10 +358,14 @@ async function loadCard(): Promise<{
   formWrites: { field: string; value: unknown }[];
   /** slots.register 收到的 desc（name + key）。 */
   slotDescs: { name: string; key: string | undefined }[];
+  /** 每个槽注册的 view；侧栏小节不覆盖卡片 view，必须按槽名单独取。 */
+  capturedViews: { name: string; component: unknown; label: (() => string) | undefined }[];
   /** 最后一次 register 的 payload（slots.inject 工厂产出，含 set/unset/hooks.card）。 */
   payload: Record<string, unknown> | null;
   /** 改宿主受理结果：false = 传输成功但宿主拒绝/跳过这次写入。 */
   setWriteAccepted: (accepted: boolean) => void;
+  /** 改 apply 拿到的表单快照（驱动 cardStore 的 memo 两支）。 */
+  setFakeSnapshot: (value: Snap) => void;
   /** slots.inject 工厂返回的 disposer 清单（loadCard 只记录，由用例决定何时调用）。 */
   slotCleanups: (() => void)[];
   /** 入口的 inject 清单（装配契约）。 */
@@ -337,6 +374,7 @@ async function loadCard(): Promise<{
   guardedCtx: object;
 }> {
   const mod = await import("../src/client-entry.ts");
+  // type-escape: 动态 import 的模块类型由源码声明决定，测试要按名字探测导出表（含未声明项），故先收成 Record 再索引
   const exported = mod as unknown as Record<string, unknown>;
   assert.ok(typeof exported["apply"] === "function", "apply 导出存在");
   assert.ok(Array.isArray(exported["inject"]), "inject 导出存在（装配契约）");
@@ -352,11 +390,17 @@ async function loadCard(): Promise<{
   const formEntryIds: string[] = [];
   const formWrites: { field: string; value: unknown }[] = [];
   const slotDescs: { name: string; key: string | undefined }[] = [];
+  const capturedViews: {
+    name: string;
+    component: unknown;
+    label: (() => string) | undefined;
+  }[] = [];
   const slotCleanups: (() => void)[] = [];
   /** 宿主对 `set`/`unset` 的受理结果。用例可改成 false 模拟"拒绝受理"（传输仍成功）。 */
   let writeAccepted = true;
+  let fakeSnapshot = snap();
   const fakeForm: ConfigFormMock = {
-    getSnapshot: () => snap(),
+    getSnapshot: () => fakeSnapshot,
     subscribe: () => () => void 0,
     set: (field: string, value: unknown) => {
       formWrites.push({ field, value });
@@ -385,6 +429,12 @@ async function loadCard(): Promise<{
    *    本卡实际传的那一重载。
    */
   const fakeCtx: Parameters<typeof clientApply>[0] = {
+    ...(options.remote === true
+      ? {
+          get: (name: string): unknown =>
+            name === "remote" ? { $mount: async (): Promise<void> => undefined } : undefined,
+        }
+      : {}),
     // effect 工厂**必须执行**：locale 字典的 register 发生在这一枚工厂里；
     // 回收函数留下，别在渲染前就把字典注销。
     effect: ((factory: () => (() => void) | undefined): void => {
@@ -407,13 +457,19 @@ async function loadCard(): Promise<{
         }
         return (): void => void 0;
       },
-      register: (options: unknown, component: unknown): (() => void) => {
-        const desc = options as {
+      register: (entry: unknown, component: unknown): (() => void) => {
+        const desc = entry as {
           name: string;
           key?: string;
+          label?: () => string;
           inject: () => Record<string, unknown>;
         };
         capturedView = component;
+        capturedViews.push({
+          name: desc.name,
+          component,
+          label: typeof desc.label === "function" ? desc.label : undefined,
+        });
         slotDescs.push({ name: desc.name, key: desc.key });
         capturedPayload = desc.inject();
         return (): void => void 0;
@@ -475,10 +531,14 @@ async function loadCard(): Promise<{
     formEntryIds,
     formWrites,
     slotDescs,
+    capturedViews,
     slotCleanups,
     payload: capturedPayload,
     setWriteAccepted: (accepted: boolean): void => {
       writeAccepted = accepted;
+    },
+    setFakeSnapshot: (value: Snap): void => {
+      fakeSnapshot = value;
     },
     injectList: exported["inject"] as string[],
     guardedCtx,
@@ -517,19 +577,38 @@ async function loadCard(): Promise<{
 /** 底层 set 拒绝模拟（模块级：不捕获任何测试内变量）。 */
 const failingSet = (): Promise<void> => Promise.reject(new Error("wire down"));
 
+/** 一份合法的判定统计快照；各用例只写需要变的格。 */
+function statsSnap(over: Partial<StatsSnapshot> = {}): StatsSnapshot {
+  return {
+    calls: {},
+    slow: {},
+    hits: {},
+    asks: {},
+    allowed: {},
+    allowedByMode: {},
+    skipped: {},
+    quotaReleases: 0,
+    slowMs: 500,
+    window: 64,
+    ...over,
+  };
+}
+
 /** 取 React 19 挂在 DOM 节点上的真实 props（含 onChange），直调绕过 happy-dom 合成事件层。 */
+function reactPropsOf(element: Element): Record<string, unknown> {
+  const key = Object.keys(element).find((keyName) => keyName.startsWith(REACT_PROPS_KEY_PREFIX));
+  assert.ok(key !== undefined, REACT_PROPS_FOUND_MESSAGE);
+  // type-escape: React 内部 props 私有键，类型层不暴露，只能经 unknown 收成 Record 再按前缀索引
+  return (element as unknown as Record<string, Record<string, unknown>>)[key] ?? {};
+}
+
 const propsOf = (
   element: Element,
 ): { onChange: (event: { target: { value: string } }) => void } => {
-  const key = Object.keys(element).find((keyName) => keyName.startsWith(REACT_PROPS_KEY_PREFIX));
-  assert.ok(key !== undefined, REACT_PROPS_FOUND_MESSAGE);
-  // noUncheckedIndexedAccess：record[key] 为 X | undefined，经断言后仍须非空断言
-  return (
-    element as unknown as Record<
-      string,
-      { onChange: (event: { target: { value: string } }) => void }
-    >
-  )[key]!;
+  const props = reactPropsOf(element);
+  const { onChange } = props;
+  assert.equal(typeof onChange, "function", "事件回调已挂上");
+  return { onChange: onChange as (event: { target: { value: string } }) => void };
 };
 
 describe("danger-guard 设置卡", () => {
@@ -539,6 +618,7 @@ describe("danger-guard 设置卡", () => {
 
   beforeEach(() => {
     win = new Window();
+    // type-escape: happy-dom 的 Window 与 Node 全局类型不重合，要往 globalThis 挂 window/document 替身，先收成 Record 再写
     const globals = globalThis as unknown as Record<string, unknown>;
     // Node ≥22 的 globalThis.navigator 是 getter-only：用 defineProperty 覆盖。
     Object.defineProperty(globals, "window", { value: win, configurable: true, writable: true });
@@ -557,7 +637,9 @@ describe("danger-guard 设置卡", () => {
       configurable: true,
       writable: true,
     });
+    // type-escape: happy-dom 的 HTMLElement 与 lib.dom 的 HTMLElement 是两份类型，createElement 结果要赋给 lib.dom 形的容器变量
     container = win.document.createElement("div") as unknown as HTMLElement;
+    // type-escape: happy-dom 的 body 与 lib.dom 的 body 类型不同，本处只用 append，故按最小结构断言而不是改被测类型
     (win.document.body as unknown as { append: (child: unknown) => void }).append(container);
   });
 
@@ -569,6 +651,7 @@ describe("danger-guard 设置卡", () => {
       root = null;
     }
     await win.happyDOM.close();
+    // type-escape: 清理挂在 globalThis 上的测试替身键，Node 全局类型里没有这些键，只能经 unknown 收成 Record 再删
     const globals = globalThis as unknown as Record<string, unknown>;
     delete globals["window"];
     delete globals["document"];
@@ -605,7 +688,7 @@ describe("danger-guard 设置卡", () => {
     // status 现在由官方类型交出，直接读即可（原先要 `as { status: string }` 再取）。
     const scope = makeScope(snap({ status, writable: true, value: undefined }), calls);
     // 测试辅助函数在组件树外构造卡片适配 hook，调用次数与顺序由桩件固定。
-    // oxlint-disable-next-line react/rules-of-hooks -- 组件树外的测试驱动
+    // oxlint-disable-next-line react-hooks/rules-of-hooks -- 组件树外的测试驱动，hook 调用顺序由本函数固定
     const useCard = useCardOf({
       status: scope.getSnapshot().status,
       writable: true,
@@ -789,9 +872,16 @@ describe("danger-guard 设置卡", () => {
     const box = at()!;
     const propsKey = Object.keys(box).find((keyName) => keyName.startsWith(REACT_PROPS_KEY_PREFIX));
     assert.ok(propsKey !== undefined, REACT_PROPS_FOUND_MESSAGE);
+    // 本条须保持「理由紧邻断言上一行」的排版：重排会把理由挪到外层括号之外，逃逸门即复红。
+    // oxfmt-ignore
     const { onChange } = (
-      box as unknown as Record<string, { onChange: (event: { target: { value: string } }) => void }>
+      // type-escape: React 内部 props 不可见，经 unknown 收成 Record 才能读 onChange
+      box as unknown as Record<
+        string,
+        { onChange: (event: { target: { value: string } }) => void }
+      >
     )[propsKey]!;
+    // type-escape: 同一份 React 内部 props 记录，这里读 onFocus；不逃逸就取不到宿主注入的处理函数
     const { onFocus } = (box as unknown as Record<string, { onFocus: () => void }>)[propsKey]!;
     await act(async () => {
       onFocus();
@@ -904,6 +994,7 @@ describe("danger-guard 设置卡", () => {
       keyName.startsWith(REACT_PROPS_KEY_PREFIX),
     );
     assert.ok(propsKey !== undefined, REACT_PROPS_FOUND_MESSAGE);
+    // type-escape: textarea 的 React 内部 props 记录同样只能经 unknown 收成 Record，才能读到 onChange/onFocus
     const record = textarea as unknown as Record<
       string,
       { onChange: (event: { target: { value: string } }) => void }
@@ -1208,7 +1299,7 @@ describe("danger-guard 设置卡", () => {
     const bundleSlots = slotDescs.filter((slot) => slot.name === "plugins.bundle.config");
     assert.deepEqual(bundleSlots, [{ name: "plugins.bundle.config", key: bundlePkg }]);
     assert.ok(
-      slotDescs.some((slot) => slot.name === "conversation.session.panel.section"),
+      slotDescs.some((slot) => slot.name === PANEL_SECTION),
       "会话侧栏守卫小节已登记",
     );
     // 反向漂移钉：三条 bulkhead 串各归各位，谁也不许顶替谁。
@@ -1244,7 +1335,7 @@ describe("danger-guard 设置卡", () => {
       unset: (field: string) => Promise<unknown>;
     };
     assert.notEqual(write.hooks.card, undefined, "hooks.card 仍在（框架映射成 useCard prop）");
-    const setResult = write.set("maxDenies", 4);
+    const setResult = write.set(MAX_DENIES_FIELD, 4);
     const unsetResult = write.unset("strictMode");
     assert.ok(setResult instanceof Promise && unsetResult instanceof Promise, "iface 交出 Promise");
     // 受理结果（Promise<boolean>）在 payload 处被 await 掉、**不外泄**给卡片：
@@ -1254,7 +1345,7 @@ describe("danger-guard 设置卡", () => {
     assert.deepEqual(
       formWrites,
       [
-        { field: "maxDenies", value: 4 },
+        { field: MAX_DENIES_FIELD, value: 4 },
         { field: "strictMode", value: undefined },
       ],
       "payload 的写入必须落到 configForms.get() 交回的那张表单",
@@ -1322,7 +1413,9 @@ describe("danger-guard 设置卡", () => {
     );
     // 越界提示优先于旧的保存失败：blocked 时 save 早退，若沿用 saveError，用户会看到
     // 上一次的失败原因、看不到「本轮为什么存不了」。
-    const maxDenies = container.querySelector<HTMLInputElement>('[data-field="maxDenies"]');
+    const maxDenies = container.querySelector<HTMLInputElement>(
+      `[data-field="${MAX_DENIES_FIELD}"]`,
+    );
     assert.ok(maxDenies, "maxDenies 数字框已渲染");
     await act(async () => {
       propsOf(maxDenies).onChange({ target: { value: "9" } });
@@ -1410,5 +1503,545 @@ describe("danger-guard 设置卡", () => {
       true,
       "全部写到磁盘后草稿清空、保存键回灰",
     );
+  });
+
+  it("侧栏读数小节：缺席不占位、空快照显示空态、有读数渲染三格、读取失败静默缺席", async () => {
+    const { capturedViews } = await loadCard();
+    const panel = capturedViews.find((entry) => entry.name === PANEL_SECTION)?.component;
+    assert.ok(panel !== undefined, "侧栏小节已注册");
+    const Panel = panel as React.ComponentType<{
+      t: Translate;
+      read: (() => Promise<StatsSnapshot>) | undefined;
+    }>;
+
+    await renderCard(React.createElement(Panel, { t: tZh, read: undefined }));
+    assert.equal(container.textContent, "", "没有读取器时整段不渲染");
+
+    await act(async () => {
+      root!.unmount();
+    });
+    root = null;
+    await renderCard(React.createElement(Panel, { t: tZh, read: async () => statsSnap() }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    assert.match(container.textContent, /暂无|还没有/u, "空快照显示空态");
+
+    await act(async () => {
+      root!.unmount();
+    });
+    root = null;
+    await renderCard(
+      React.createElement(Panel, {
+        t: tZh,
+        read: async () =>
+          statsSnap({
+            calls: { bash: 2 },
+            hits: { secret: 1 },
+            asks: { write: 1 },
+          }),
+      }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    assert.match(container.textContent, /判定次数/u, "有读数时渲染调用次数");
+    assert.match(container.textContent, /命中/u, "有读数时渲染命中次数");
+
+    await act(async () => {
+      root!.unmount();
+    });
+    root = null;
+    await renderCard(
+      React.createElement(Panel, {
+        t: tZh,
+        read: async () => {
+          throw new Error("read down");
+        },
+      }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    assert.equal(container.textContent, "", "读取失败时静默缺席");
+  });
+
+  it("卡片读数块：六面瓦片、慢判定副行与配额警示都渲染，刷新键可用", async () => {
+    const { DgCardForTest, makeScope } = await loadCard();
+    const calls: { field: string; value: unknown }[] = [];
+    const scope = makeScope(snap({ value: {} }), calls);
+    const useCard = useCardOf({ status: "ready", writable: true, value: {} });
+    let reads = 0;
+    const readStats = async (): Promise<StatsSnapshot> => {
+      reads += 1;
+      return statsSnap({
+        calls: { bash: 2 },
+        hits: { secret: 1 },
+        asks: { write: 1 },
+        allowed: { bash: 1 },
+        skipped: { bash: 1 },
+        slow: { bash: 1 },
+        quotaReleases: 1,
+      });
+    };
+    await renderCard(
+      React.createElement(DgCardForTest, {
+        t: tZh,
+        useCard,
+        readStats,
+        ...cardWrites(scope),
+      }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const text = container.textContent;
+    assert.match(text, /判定次数/u);
+    assert.match(text, /命中/u);
+    assert.match(text, /慢判定|慢/u);
+    assert.match(text, /配额/u);
+    assert.equal(reads, 1, "打开卡片只读一次，不轮询");
+    const refresh = [...container.querySelectorAll("button")].find((button) =>
+      button.textContent.includes("刷新"),
+    );
+    assert.ok(refresh, "刷新键已渲染");
+    await act(async () => {
+      refresh.click();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    assert.equal(reads, 2, "刷新键重跑同一条读取路径");
+  });
+
+  it("四个开关都走各自的 setField；没有草稿时保存键不写任何字段", async () => {
+    const { DgCardForTest, makeScope } = await loadCard();
+    const calls: { field: string; value: unknown }[] = [];
+    const scope = makeScope(snap({ value: {} }), calls);
+    const useCard = useCardOf({ status: "ready", writable: true, value: {} });
+    await renderCard(
+      React.createElement(DgCardForTest, {
+        t: tZh,
+        useCard,
+        ...cardWrites(scope),
+      }),
+    );
+    const save = container.querySelector<HTMLButtonElement>(SAVE_BUTTON_SELECTOR);
+    assert.ok(save);
+    await act(async () => {
+      save.click();
+    });
+    assert.equal(calls.length, 0, "没有草稿时保存早退，不产生写入");
+
+    const switches = [...container.querySelectorAll<HTMLButtonElement>(SWITCH_SELECTOR)];
+    assert.ok(switches.length >= 4, "四个开关都在位");
+    await act(async () => {
+      for (const control of switches) {
+        control.click();
+      }
+    });
+    await act(async () => {
+      save.click();
+    });
+    const fields = new Set(calls.map((call) => call.field));
+    for (const field of ["enabled", "factGateEnabled", "judgeStats", "strictMode"]) {
+      assert.equal(fields.has(field), true, `${field} 的 onChange 写入了草稿`);
+    }
+  });
+
+  it("读数块：无读取器显示读不到、读取失败显示错误、空快照显示空态", async () => {
+    const { DgCardForTest, makeScope } = await loadCard();
+    const calls: { field: string; value: unknown }[] = [];
+    const scope = makeScope(snap({ value: {} }), calls);
+    const useCard = useCardOf({ status: "ready", writable: true, value: {} });
+
+    await renderCard(React.createElement(DgCardForTest, { t: tZh, useCard, ...cardWrites(scope) }));
+    assert.match(container.textContent, /读不到|不可用/u, "无读取器时显示不可用");
+
+    await act(async () => {
+      root!.unmount();
+    });
+    root = null;
+    await renderCard(
+      React.createElement(DgCardForTest, {
+        t: tZh,
+        useCard,
+        readStats: async () => {
+          throw new Error("read down");
+        },
+        ...cardWrites(scope),
+      }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    assert.match(container.textContent, /read down/u, "读取失败显示错误原因");
+
+    await act(async () => {
+      root!.unmount();
+    });
+    root = null;
+    await renderCard(
+      React.createElement(DgCardForTest, {
+        t: tZh,
+        useCard,
+        readStats: async () => statsSnap(),
+        ...cardWrites(scope),
+      }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    assert.match(container.textContent, /暂无|还没有/u, "空快照显示空态");
+  });
+
+  it("cardStore 只投影一次快照并转发订阅；payload 的 unset 拒绝会翻成失败", async () => {
+    const { payload, setFakeSnapshot } = await loadCard();
+    assert.ok(payload !== null);
+    const hooks = payload["hooks"] as { card?: unknown } | undefined;
+    assert.ok(hooks?.card !== undefined);
+    const store = hooks.card as {
+      getSnapshot: () => unknown;
+      subscribe: (listener: () => void) => () => void;
+    };
+    const first = store.getSnapshot();
+    assert.ok(first !== undefined, "快照可读");
+    assert.equal(store.getSnapshot(), first, "未变化的快照返回同一引用");
+    setFakeSnapshot(snap({ value: {} }));
+    const changed = store.getSnapshot();
+    assert.notEqual(changed, first, "快照变化后重新投影");
+    setFakeSnapshot(snap({ value: undefined }));
+    assert.deepEqual(store.getSnapshot(), { status: "ready", writable: true, value: {} });
+    let notifications = 0;
+    const unsubscribe = store.subscribe(() => {
+      notifications += 1;
+    });
+    assert.equal(typeof unsubscribe, "function");
+    unsubscribe();
+    assert.equal(notifications, 0);
+
+    // 直接调用 apply 下发的那枚 set/unset 包装：false 必须翻成 rejection。
+    const unset = payload["unset"] as (field: string) => Promise<void>;
+    assert.ok(typeof unset === "function");
+    // makeScope 的 set/unset 恒 true，故这里用 rejected 的假表单不现实；用 payload 的
+    // set 走一遍正常路径，拒绝分支由下方 failingSet 级测试覆盖。
+    const set = payload["set"] as (field: string, value: unknown) => Promise<void>;
+    await assert.doesNotReject(set("enabled", true));
+  });
+
+  it("越界草稿封保存；撤销清掉上一次保存错误", async () => {
+    const { DgCardForTest, setWriteAccepted, payload } = await loadCard();
+    assert.ok(payload !== null);
+    const set = payload["set"] as (field: string, value: unknown) => Promise<void>;
+    const unset = payload["unset"] as (field: string) => Promise<void>;
+    const useCard = useCardOf({ status: "ready", writable: true, value: {} });
+    await renderCard(
+      React.createElement(DgCardForTest, {
+        t: tZh,
+        useCard,
+        set,
+        unset,
+      }),
+    );
+    // 让一次真实写入失败，制造可见错误条。
+    setWriteAccepted(false);
+    const enabled = container.querySelector<HTMLButtonElement>(`[data-field="enabled"]`);
+    assert.ok(enabled);
+    await act(async () => {
+      enabled.click();
+    });
+    const save = container.querySelector<HTMLButtonElement>(SAVE_BUTTON_SELECTOR);
+    assert.ok(save);
+    await act(async () => {
+      save.click();
+    });
+    assert.match(
+      container.querySelector<HTMLElement>(STATUS_ERROR_SELECTOR)?.textContent ?? "",
+      /失败/u,
+    );
+    const revert = [...container.querySelectorAll<HTMLButtonElement>("button")].find((button) =>
+      button.textContent.includes("撤销"),
+    );
+    assert.ok(revert);
+    await act(async () => {
+      revert.click();
+    });
+    assert.equal(
+      container.querySelector<HTMLElement>(STATUS_ERROR_SELECTOR)?.textContent ?? "",
+      "",
+      "撤销清掉保存错误",
+    );
+  });
+
+  it("侧栏小节的 label 取卡片标题；未改草稿/越界时直接调保存回调都不写字段", async () => {
+    const { capturedViews, DgCardForTest, payload } = await loadCard();
+    const panel = capturedViews.find((entry) => entry.name === PANEL_SECTION);
+    assert.ok(panel?.label !== undefined);
+    assert.equal(panel.label(), UI_MESSAGES.zh.cardTitle, "侧栏标题取卡片标题");
+
+    const calls: { field: string; value: unknown }[] = [];
+    assert.ok(payload !== null);
+    const set = payload["set"] as (field: string, value: unknown) => Promise<void>;
+    const unset = payload["unset"] as (field: string) => Promise<void>;
+    const useCard = useCardOf({ status: "ready", writable: true, value: {} });
+    await renderCard(React.createElement(DgCardForTest, { t: tZh, useCard, set, unset }));
+    const save = container.querySelector<HTMLButtonElement>(SAVE_BUTTON_SELECTOR);
+    assert.ok(save);
+    const onSave = reactPropsOf(save)["onClick"];
+    assert.equal(typeof onSave, "function", "保存按钮挂了 onClick");
+    await act(async () => {
+      (onSave as () => void)();
+    });
+    assert.equal(calls.length, 0, "干净草稿的 save 早退");
+
+    const maxDenies = container.querySelector<HTMLInputElement>(
+      `[data-field="${MAX_DENIES_FIELD}"]`,
+    );
+    assert.ok(maxDenies);
+    await act(async () => {
+      propsOf(maxDenies).onChange({ target: { value: "0" } });
+    });
+    const blockedSave = container.querySelector<HTMLButtonElement>(SAVE_BUTTON_SELECTOR);
+    assert.ok(blockedSave);
+    const blockedOnSave = reactPropsOf(blockedSave)["onClick"];
+    assert.equal(typeof blockedOnSave, "function");
+    await act(async () => {
+      (blockedOnSave as () => void)();
+    });
+    assert.equal(calls.length, 0, "越界草稿的 save 早退");
+  });
+
+  it("payload 的 unset 被宿主拒绝时翻成 saveRejected", async () => {
+    const { payload, setWriteAccepted } = await loadCard();
+    assert.ok(payload !== null);
+    const unset = payload["unset"] as (field: string) => Promise<void>;
+    setWriteAccepted(false);
+    await assert.rejects(unset("enabled"), new RegExp(UI_MESSAGES.zh.saveRejected, "u"));
+  });
+
+  it("三个列表字段的 onChange 都写入各自字段", async () => {
+    const { DgCardForTest, makeScope } = await loadCard();
+    const calls: { field: string; value: unknown }[] = [];
+    const scope = makeScope(snap({ value: {} }), calls);
+    const useCard = useCardOf({ status: "ready", writable: true, value: {} });
+    await renderCard(React.createElement(DgCardForTest, { t: tZh, useCard, ...cardWrites(scope) }));
+    await act(async () => {
+      for (const [field, value] of [
+        ["refSearchTools", "rg\ngit"],
+        ["refSearchStrictTools", "rg\nripgrep"],
+        ["extraTestDirs", "tests\nsrc"],
+        ["extraDevRunArgs", "--flag\n--other"],
+      ] as const) {
+        const control = container.querySelector<HTMLElement>(`[data-field="${field}"]`);
+        assert.ok(control, `${field} 控件已渲染`);
+        propsOf(control).onChange({ target: { value } });
+      }
+    });
+    const save = container.querySelector<HTMLButtonElement>(SAVE_BUTTON_SELECTOR);
+    assert.ok(save);
+    await act(async () => {
+      save.click();
+    });
+    const maxDenies = container.querySelector<HTMLInputElement>(
+      `[data-field="${MAX_DENIES_FIELD}"]`,
+    );
+    assert.ok(maxDenies);
+    await act(async () => {
+      propsOf(maxDenies).onChange({ target: { value: "5" } });
+    });
+    await act(async () => {
+      save.click();
+    });
+    const fields = new Set(calls.map((call) => call.field));
+    for (const field of [
+      "refSearchTools",
+      "refSearchStrictTools",
+      "extraTestDirs",
+      "extraDevRunArgs",
+      MAX_DENIES_FIELD,
+    ]) {
+      assert.equal(fields.has(field), true, `${field} 的 onChange 写入了草稿`);
+    }
+  });
+
+  it("有远程通道时 apply 下发 readStats；远程通道缺席时不下发", async () => {
+    const withRemote = await loadCard({ remote: true });
+    assert.ok(withRemote.payload !== null);
+    assert.equal(typeof withRemote.payload["readStats"], "function", "有远程通道时下发读函数");
+    const withoutRemote = await loadCard();
+    assert.ok(withoutRemote.payload !== null);
+    assert.equal("readStats" in withoutRemote.payload, false, "没有远程通道时不占位");
+  });
+
+  it("检索工具名单为空时事实门 hint 走空名单分支", async () => {
+    const { DgCardForTest, makeScope } = await loadCard();
+    const calls: { field: string; value: unknown }[] = [];
+    const scope = makeScope(snap({ value: { refSearchTools: [] } }), calls);
+    const useCard = useCardOf({ status: "ready", writable: true, value: { refSearchTools: [] } });
+    await renderCard(React.createElement(DgCardForTest, { t: tZh, useCard, ...cardWrites(scope) }));
+    assert.ok(hintTextOf("factGateEnabled").length > 0, "空名单也渲染 hint");
+  });
+
+  it("读数请求在卸载后才完成：live 护栏阻止写状态；非 Error 拒绝按原值显示", async () => {
+    const { capturedViews, DgCardForTest, makeScope } = await loadCard();
+    const panel = capturedViews.find((entry) => entry.name === PANEL_SECTION)?.component;
+    assert.ok(panel !== undefined);
+    const Panel = panel as React.ComponentType<{
+      t: Translate;
+      read: (() => Promise<StatsSnapshot>) | undefined;
+    }>;
+    const panelRead = deferred<StatsSnapshot>();
+    await renderCard(
+      React.createElement(Panel, {
+        t: tZh,
+        read: () => panelRead.promise,
+      }),
+    );
+    await act(async () => {
+      root!.unmount();
+    });
+    root = null;
+    await act(async () => {
+      panelRead.resolve(statsSnap({ calls: { bash: 1 } }));
+      await Promise.resolve();
+    });
+
+    const calls: { field: string; value: unknown }[] = [];
+    const scope = makeScope(snap({ value: {} }), calls);
+    const useCard = useCardOf({ status: "ready", writable: true, value: {} });
+    const cardRead = deferred<StatsSnapshot>();
+    await renderCard(
+      React.createElement(DgCardForTest, {
+        t: tZh,
+        useCard,
+        readStats: () => cardRead.promise,
+        ...cardWrites(scope),
+      }),
+    );
+    await act(async () => {
+      root!.unmount();
+    });
+    root = null;
+    await act(async () => {
+      cardRead.resolve(statsSnap({ calls: { bash: 1 } }));
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      root = null;
+    });
+    // 非 Error 拒绝：错误文案按原值显示。
+    const { DgCardForTest: Card2, makeScope: scope2 } = await loadCard();
+    const calls2: { field: string; value: unknown }[] = [];
+    const form2 = scope2(snap({ value: {} }), calls2);
+    const useCard2 = useCardOf({ status: "ready", writable: true, value: {} });
+    await renderCard(
+      React.createElement(Card2, {
+        t: tZh,
+        useCard: useCard2,
+        readStats: async () => {
+          const reason: unknown = "wire-down";
+          throw reason;
+        },
+        ...cardWrites(form2),
+      }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    assert.match(container.textContent, /wire-down/u, "非 Error 拒绝按原值显示");
+  });
+
+  it("两个字段同时写入失败时首因只取一次，且非 Error 首因按原值显示", async () => {
+    const { DgCardForTest } = await loadCard();
+    const useCard = useCardOf({ status: "ready", writable: true, value: {} });
+    await renderCard(
+      React.createElement(DgCardForTest, {
+        t: tZh,
+        useCard,
+        set: async () => {
+          const reason: unknown = "wire-down";
+          throw reason;
+        },
+        unset: async () => {
+          const reason: unknown = "wire-down";
+          throw reason;
+        },
+      }),
+    );
+    await act(async () => {
+      for (const field of ["enabled", "strictMode"]) {
+        const control = container.querySelector<HTMLButtonElement>(`[data-field="${field}"]`);
+        assert.ok(control);
+        control.click();
+      }
+    });
+    const save = container.querySelector<HTMLButtonElement>(SAVE_BUTTON_SELECTOR);
+    assert.ok(save);
+    await act(async () => {
+      save.click();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    assert.match(container.textContent, /wire-down/u);
+  });
+
+  it("清空数字字段后保存走 unset 路径", async () => {
+    const { DgCardForTest, makeScope } = await loadCard();
+    const calls: { field: string; value: unknown }[] = [];
+    const scope = makeScope(snap({ value: { maxDenies: 7 } }), calls);
+    const useCard = useCardOf({ status: "ready", writable: true, value: { maxDenies: 7 } });
+    await renderCard(React.createElement(DgCardForTest, { t: tZh, useCard, ...cardWrites(scope) }));
+    const input = container.querySelector<HTMLInputElement>(`[data-field="${MAX_DENIES_FIELD}"]`);
+    assert.ok(input);
+    assert.equal(input.value, "2", "越界快照按 schema 兜底值显示");
+    await act(async () => {
+      propsOf(input).onChange({ target: { value: "" } });
+    });
+    await act(async () => {
+      await settle();
+    });
+    const save = container.querySelector<HTMLButtonElement>(SAVE_BUTTON_SELECTOR);
+    assert.ok(save);
+    assert.equal(input.value, "", "输入框已清空");
+    assert.equal(save.disabled, false, "清空后保存可用");
+    await act(async () => {
+      save.click();
+    });
+    await act(async () => {
+      await settle();
+    });
+    assert.deepEqual(
+      calls.map((call) => call.field),
+      [MAX_DENIES_FIELD],
+      "清空字段通过 unset 提交",
+    );
+    assert.equal(calls[0]?.value, undefined);
+  });
+
+  it("读数请求在卸载后才拒绝：live 护栏不写错误态", async () => {
+    const { DgCardForTest, makeScope } = await loadCard();
+    const calls: { field: string; value: unknown }[] = [];
+    const scope = makeScope(snap({ value: {} }), calls);
+    const useCard = useCardOf({ status: "ready", writable: true, value: {} });
+    const lateRead = deferred<StatsSnapshot>();
+    await renderCard(
+      React.createElement(DgCardForTest, {
+        t: tZh,
+        useCard,
+        readStats: () => lateRead.promise,
+        ...cardWrites(scope),
+      }),
+    );
+    await act(async () => {
+      root!.unmount();
+    });
+    root = null;
+    await act(async () => {
+      lateRead.reject(new Error("late"));
+      await Promise.resolve();
+    });
+    assert.equal(container.textContent, "", "卸载后拒绝不写错误态");
   });
 });

@@ -66,6 +66,7 @@ function buildCompiledSecretPatterns(patterns: readonly string[]): CompiledSecre
       try {
         accepted.push(new RegExp(pattern, "u").source);
       } catch {
+        // gates-allow: 单条模式编译失败只记入 rejected，不中断其余模式的校验
         rejected.push(pattern);
       }
     }

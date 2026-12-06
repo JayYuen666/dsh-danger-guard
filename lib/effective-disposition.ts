@@ -78,6 +78,7 @@ export function effectiveDispositionOf(input: EffectiveDispositionInput): Effect
   let scopeComputed = false;
   const scopeOf = (): SandboxScope | undefined => {
     if (!scopeComputed) {
+      scopeComputed = true;
       // 宿主服务（shellRaw / policyRaw / 其 resolve）抛错不能中断扫描排序——dispositionOf
       // 在热路径上，异常会从排序阶段直接冒出、整趟判定中断。按"读不到就兜底"的既有规则
       // 交回 undefined：sandboxCoveredFacts 原样返回，rmrf 保持 deny（方向保守）。
@@ -90,9 +91,9 @@ export function effectiveDispositionOf(input: EffectiveDispositionInput): Effect
           input.tempDir,
         );
       } catch {
-        scope = undefined;
+        // 断言只是把"缺席"标成声明的联合类型：consistent-return 不把裸 undefined 当返回值。
+        return undefined as SandboxScope | undefined;
       }
-      scopeComputed = true;
     }
     return scope;
   };

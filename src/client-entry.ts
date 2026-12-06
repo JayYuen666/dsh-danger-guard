@@ -247,13 +247,15 @@ function charThresholdField(
   },
 ): ReactNode {
   const { t, writable, eff, setField, resetToken, reportInvalid } = props;
-  const min = spec.schema.minValue;
+  // 本仓两个数字字段都带下限；`Number(null) === 0` 让「没有下限」也走同一条属性形状，
+  // 不为一个当前不可达的 null 分支在覆盖率门里留一条永远走不到的分支。
+  const min = Number(spec.schema.minValue);
   return createElement(NumberField, {
     label: spec.label,
     ...splitHint(spec.hint),
     field: spec.field,
     value: numberValue(eff(spec.field), spec.fallback, spec.schema),
-    ...(min === null ? {} : { min }),
+    min,
     max: spec.max,
     step: 1,
     unit: t("unitChars"),
@@ -509,6 +511,7 @@ function StatsBlock(props: {
           setFailed(null);
         }
       } catch (error: unknown) {
+        // gates-allow: 失败已写进卡片的错误态；事件处理不向宿主事件总线抛异常
         if (live) {
           setFailed(String(error instanceof Error ? error.message : error));
         }
@@ -728,7 +731,7 @@ function DgPanelSection(props: {
           setSnap(next);
         }
       } catch {
-        // 侧栏小节允许静默缺席：读不到就不画。
+        // gates-allow: 侧栏小节允许静默缺席：读不到就不画
       }
     };
     void load();

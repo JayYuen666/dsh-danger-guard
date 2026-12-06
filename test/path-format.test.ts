@@ -1,5 +1,6 @@
 // test/path-format.test.ts —— brand 的类型层契约与运行期零成本。
 //
+// type-escape: 本段只是在转述编译期抑制指令，真正的抑制在下面各处且各自带理由
 // 这个文件盯的是三件在**编译期**成立的事（下面用 `@ts-expect-error` 钉住）+ 一件在
 // **运行期**成立的事（brand 不改变字符串本身）。
 //
@@ -33,6 +34,7 @@ describe("brand：类型层禁止跨世界混用", () => {
 
   it("把 shell 用词路径喂给宿主判据⇒ 编译期红（这轮事故的形态）", () => {
     const shellWord = asPosixPath("/etc");
+    // type-escape: 编译期负例：PosixPath 当 OsPath 必须被类型层挡下，去掉抑制 tsc 就红，红正是被测对象
     // @ts-expect-error PosixPath 不可当 OsPath：`/etc` 是命令文本里的用词，不是宿主路径
     const attempt = (): string => wantsOsPath(shellWord);
     // 断言的是**调用结果**，不是「箭头函数是不是个函数」：后者永远成立，什么也钉不住。
@@ -42,6 +44,7 @@ describe("brand：类型层禁止跨世界混用", () => {
 
   it("把宿主路径喂给 shell 词法层 ⇒ 编译期红（反方向的同一类错）", () => {
     const realPath = asOsPath(String.raw`D:\w\proj`);
+    // type-escape: 编译期负例：OsPath 当 PosixPath 必须红，这条抑制就是断言本身
     // @ts-expect-error OsPath 不可当 PosixPath：宿主分隔符在 Windows 上是 `\`
     const attempt = (): string => wantsPosixPath(realPath);
     assert.equal(attempt(), String.raw`D:\w\proj`);
@@ -49,6 +52,7 @@ describe("brand：类型层禁止跨世界混用", () => {
 
   it("win32 字形与 POSIX 用词也不互通", () => {
     const windowsShape = asWin32Path(String.raw`C:\Windows`);
+    // type-escape: 编译期负例：Win32Path 当 PosixPath 必须红，用来钉住跨世界不可互转
     // @ts-expect-error Win32Path 不可当 PosixPath：`C:\Windows` 的语义只在 Windows 读法里
     const attempt = (): string => wantsPosixPath(windowsShape);
     assert.equal(attempt(), String.raw`C:\Windows`);
@@ -58,13 +62,17 @@ describe("brand：类型层禁止跨世界混用", () => {
     const posix = asPosixPath("/etc");
     const win = asWin32Path(String.raw`C:\Windows`);
     const os = asOsPath("/w/proj");
+    // type-escape: 编译期负例：PosixPath 当 Win32Path 必须红
     // @ts-expect-error PosixPath 不可当 Win32Path
     const posixToWin = (): string => wantsWin32Path(posix);
+    // type-escape: 编译期负例：Win32Path 当 OsPath 必须红
     // @ts-expect-error Win32Path 不可当 OsPath
     const winToOs = (): string => wantsOsPath(win);
+    // type-escape: 编译期负例：OsPath 当 Win32Path 必须红
     // @ts-expect-error OsPath 不可当 Win32Path
     const osToWin = (): string => wantsWin32Path(os);
     const bare = "/tmp";
+    // type-escape: 编译期负例：裸 string 不能直接进 brand 形参，必须红
     // @ts-expect-error 裸 string 不能直接进 brand 形参
     const bareToOs = (): string => wantsOsPath(bare);
     // 断言落在**调用结果**上：brand 在运行期是零成本，四条负向判据的红只该来自上面那四行。

@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "gates": {
+    "assembly-smoke": {
+      "count": 0,
+      "items": []
+    },
+    "coverage": {
+      "count": 0,
+      "items": []
+    },
+    "dep-cycles": {
+      "count": 0,
+      "items": []
+    },
+    "format": {
+      "count": 0,
+      "items": []
+    },
+    "io-catch": {
+      "count": 0,
+      "items": []
+    },
+    "relative-escapes": {
+      "count": 0,
+      "items": []
+    },
+    "runtime-ddl": {
+      "count": 0,
+      "items": []
+    },
+    "secrets": {
+      "count": 0,
+      "items": []
+    },
+    "silent-catch": {
+      "count": 0,
+      "items": []
+    },
+    "silent-skip": {
+      "count": 0,
+      "items": []
+    },
+    "test-registration": {
+      "count": 0,
+      "items": []
+    },
+    "type-escapes": {
+      "count": 0,
+      "items": []
+    },
+    "typecheck": {
+      "count": 0,
+      "items": []
+    }
+  },
+  "unchecked": {
+    ".gitattributes": "860dbe24edf37db2",
+    ".github/scripts/normalize-token.sh": "7c52e3d735775152",
+    ".gitignore": "9a8d310fc9cf5373",
+    ".npmrc": "1cdcae77a61c7476",
+    "LICENSE": "3db443319d69365c",
+    "pnpm-lock.yaml": "efe961a916b6dde3"
+  }
+}

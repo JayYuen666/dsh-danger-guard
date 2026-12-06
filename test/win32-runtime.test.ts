@@ -48,6 +48,7 @@ vi.mock("node:os", async (importOriginal) => {
   // 运行期命名空间上有 `default`（指向同一模块），类型上没有：经 unknown 取它，
   // 让 `os.default.homedir()` 也落在桩上，而不是回到宿主真实家目录。
   const actualDefault =
+    // type-escape: 运行期命名空间上有 default 而类型上没有，经 unknown 取它把桩装进 default，别回落真实家目录
     (actual as unknown as { readonly default?: typeof actual }).default ?? actual;
   return { ...actual, homedir, platform, default: { ...actualDefault, homedir, platform } };
 });

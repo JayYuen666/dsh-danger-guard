@@ -30,6 +30,7 @@ describe("displayReasonOf：一枚键在全部语言下的文案", () => {
   });
 
   it("语言集扩宽时自动跟上（不是写死 zh/en 两条分支）", () => {
+    // type-escape: MESSAGES 是 as const 的只读语言表，本用例要临时增删语言键验证没有写死 zh/en，得先转成可写 Record
     const mutable = MESSAGES as unknown as Record<string, DangerGuardMessages>;
     try {
       mutable["fr"] = MESSAGES.en;

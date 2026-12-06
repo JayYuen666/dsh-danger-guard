@@ -594,6 +594,7 @@ export async function runTurn(spine: Spine, agent: Agent, prompt: string): Promi
         }),
       );
     } catch (error: unknown) {
+      // gates-allow: reject 是这条 Promise 的失败出口，错误交给等待方而不是在本层吞掉
       off();
       reject(error instanceof Error ? error : new Error(String(error)));
     }

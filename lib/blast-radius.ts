@@ -372,6 +372,7 @@ async function boundedOf<Value>(
       await once(signal, "abort", { signal: stopWaiting.signal });
     } catch {
       // 另一侧先结束；这是正常收尾，不是预演失败。
+      return undefined;
     }
     return undefined;
   })();
@@ -470,7 +471,7 @@ export async function measureBlastOf(
     } catch {
       // 预演失败是**预期内**的事（不在 git 仓库里、执行器报错、超时）—— 它不是告警，
       // 只是"这次量不出来"。所以这里不出声，与预检那条"陷阱要留痕"不同。
-      reading = undefined;
+      return undefined as BlastReading | undefined;
     }
   }
   return reading;

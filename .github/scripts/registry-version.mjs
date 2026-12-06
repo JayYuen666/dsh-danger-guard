@@ -72,6 +72,7 @@ try {
   process.stdout.write(Object.hasOwn(versions, version) ? "yes\n" : "no\n");
   process.exit(0);
 } catch (error) {
+  // gates-allow: 顶层模块的失败出口就是 process.exit(1)，没有可返回的调用栈
   const message = error instanceof Error ? error.message : String(error);
   console.error(`registry-version: 读取 ${packageName}@${version} 失败：${message}`);
   process.exit(1);

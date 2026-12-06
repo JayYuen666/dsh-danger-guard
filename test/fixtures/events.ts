@@ -167,5 +167,6 @@ export function unrelated(): SessionEvent {
 export function badEvent(value: Record<string, unknown>): SessionEvent {
   const withSeq: Record<string, unknown> = { seq: seq(), ...value };
   bump();
+  // type-escape: 夹具要伪造缺字段/形状坏的会话事件以驱动投影的防御分支，官方类型不提供造坏样本的入口
   return withSeq as unknown as SessionEvent;
 }

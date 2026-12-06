@@ -146,13 +146,19 @@ const isComment = (trimmed: string): boolean =>
 /** 形如 `"/w/…"` 的**代码**字面量（注释与行内说明不算）。 */
 const POSIX_LITERAL = /["'`]\/(?:w|Users|home)\b/u;
 
+/** 行内豁免：远端执行世界的 cwd 本来就是 POSIX 形态，不是本机落点。 */
+const ALLOW_MARK = "cross-platform-allow:";
+
 /** 一个测试文件里所有把 `/w/` 当路径用的代码行。 */
 const offencesOf = (name: string): string[] => {
   const text = readFileSync(new URL(`../test/${name}`, import.meta.url), "utf8");
   return text
     .split("\n")
     .map((line) => line.trim())
-    .filter((trimmed) => !isComment(trimmed) && POSIX_LITERAL.test(trimmed))
+    .filter(
+      (trimmed) =>
+        !isComment(trimmed) && !trimmed.includes(ALLOW_MARK) && POSIX_LITERAL.test(trimmed),
+    )
     .map((trimmed) => `${name}: ${trimmed}`);
 };
 

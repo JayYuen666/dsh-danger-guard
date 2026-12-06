@@ -16,7 +16,8 @@
 // "用户点了允许还是被拒"、以及后段被前段吞掉的防线）。
 
 import { bashVerdictOf } from "./danger-rules.ts";
-import type { BashDenialKey, BashDangerOptions } from "./danger-rules.ts";
+import type { BashDenialKey } from "./verdict-types.ts";
+import type { BashDangerOptions } from "./danger-rules.ts";
 import { modeNoteApplies, modeNoteKeyOf, severityResolverOf } from "./mode-policy.ts";
 import type { PolicyFacts } from "./mode-policy.ts";
 import { lruPut } from "./lru.ts";

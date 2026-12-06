@@ -232,7 +232,7 @@ export function sandboxScopeOf(
     try {
       scope = scopeOfResolvedPolicy(policyRaw, session, canonicalize, tempDir, platform);
     } catch {
-      scope = undefined;
+      return undefined as SandboxScope | undefined;
     }
   }
   return scope;
@@ -319,7 +319,7 @@ export function sandboxModeOf(
     } catch {
       // 宿主实现抛错按"读不到模式"处理（调用方落 `unknown` 保守列），
       // 不让异常穿进同步 guard 谓词。
-      mode = undefined;
+      return undefined as string | undefined;
     }
   }
   return mode;

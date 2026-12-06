@@ -1,7 +1,7 @@
 // 设置界面的单一来源：条目 schema + 内置默认底座 + 命名空间常量 + 值快照。
 //
 // 为什么单独成文件（而不是留在 host.ts）：bulkhead 把「设置界面」与「拦截」拆成
-// 两个 profile 条目（见 README「两个条目」与 cordis.patch.yml）。cordis 在 **apply 之前**
+// 两个 profile 条目（见 README 的「在 dsh 里启用」与 cordis.patch.yml）。cordis 在 **apply 之前**
 // 校验条目自己的 Config（vendor/cordis 的 fiber 装配路径：resolveConfig 与 _reload），
 // 越界值会让**该条目**FAILED。拦截半因此不能再挂 Config——它挂的就是这份严格 schema，
 // 一行笔误就能让整道安全闸门下线。schema 归设置条目（settings-host.ts）持有，

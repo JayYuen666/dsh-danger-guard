@@ -375,6 +375,7 @@ async function preExecuteOf(
   ctx: MockCtx,
   exec: Record<string, unknown>,
 ): Promise<{ kind?: string; reason?: string }> {
+  // type-escape: mock ctx 的监听器表只存 unknown，本处要按真实宿主的 (exec, next) 瀑布签名调用
   const listeners = (ctx.listeners.get("tools/pre-execute") ?? []) as unknown as ((
     first: unknown,
     next: () => Promise<unknown>,
@@ -477,6 +478,24 @@ describe("danger-guard host 接线", () => {
     const result = ctx.guardInstalled.fn(NO_VERIFY_EXEC);
     assert.ok(result !== undefined);
     assert.match(result, /no-verify/u);
+  });
+
+  it("远端目标按远端 cwd 归一相对路径：本地放行的 config 在远端 ~/.ssh 下被拦", () => {
+    // 同一个相对目标，两台的 cwd 不同，结论必须跟着执行目标走。期望值独立写死：
+    // 本地 /w/proj 下 config 只是普通文件名；远端 /home/x/.ssh 下它是 ssh 配置。
+    // 关掉事实门，让这条用例只量密钥闸的 cwd 归一（事实门另有专门用例）。
+    ctx.value.factGateEnabled = false;
+    const local = ctx.guardInstalled!.fn({ name: "edit", arguments: { file_path: "config" } });
+    assert.equal(local, undefined, "本地 cwd 下 config 不该被密钥闸拦");
+
+    const remote = ctx.guardInstalled!.fn({
+      name: "edit",
+      arguments: { file_path: "config" },
+      // oxlint-disable-next-line eslint/no-inline-comments -- cross-platform-allow 必须与路径同行，扫描器按行读
+      environment: { id: "remote-1", cwd: "/home/x/.ssh" }, // cross-platform-allow: 远端执行世界 cwd
+    });
+    assert.ok(remote !== undefined, "远端 cwd 下同一相对目标必须被拦");
+    assert.match(remote, /\.ssh|密钥/u);
   });
 
   it("事实门：首次编辑被拒并给出取证清单；无证据重试仍拒（强校验）", () => {
@@ -1480,6 +1499,7 @@ describe("设置读取的防御面（值不合型时运行路径自己收敛）"
 });
 
 describe("装配失败与降级（闸门绝不能因宿主接口缺失而消失）", () => {
+  // type-escape: 插件导出面的静态类型不含 apply 的真实签名，本用例要故意喂非法 ctx 触发装配硬错
   const host = plugin as unknown as { apply: (target: unknown) => void };
 
   it("ctx 不是对象 / 缺 settings|effect → apply 抛硬错（不会静默装半个闸门）", () => {
@@ -1687,6 +1707,7 @@ async function readOnce(
   isError = false,
 ): Promise<string | undefined> {
   const verdict = ctx.guardInstalled!.fn(exec);
+  // type-escape: post-execute 监听器在 mock 表里是 unknown，要按官方瀑布签名（exec, result, next）整体重铸后调用
   const listeners = (ctx.listeners.get("tools/post-execute") ?? []) as unknown as ((
     exec: Record<string, unknown>,
     result: Record<string, unknown>,
@@ -2412,6 +2433,7 @@ describe("按权限档位分叉：预设驱动判定", () => {
         },
       },
     };
+    // type-escape: mock 表的监听器条目是 unknown，本处按 (exec, next) 瀑布签名重铸以取回决定，不改 mock 的静态声明
     const listeners = (ctx.listeners.get(PRE_EXECUTE_EVENT) ?? []) as unknown as ((
       first: unknown,
       next: () => Promise<unknown>,
@@ -2434,6 +2456,7 @@ describe("按权限档位分叉：预设驱动判定", () => {
         },
       },
     };
+    // type-escape: 同上的监听器重铸：mock 表只有 unknown，按 (exec, next) 瀑布签名调用才能读到 kind
     const listeners = (ctx.listeners.get(PRE_EXECUTE_EVENT) ?? []) as unknown as ((
       first: unknown,
       next: () => Promise<unknown>,
@@ -2500,6 +2523,7 @@ describe("按权限档位分叉：预设驱动判定", () => {
         },
       },
     };
+    // type-escape: 持久终端这条用例同样从 unknown 监听器表里按 (exec, next) 瀑布签名取决定
     const listeners = (ctx.listeners.get(PRE_EXECUTE_EVENT) ?? []) as unknown as ((
       first: unknown,
       next: () => Promise<unknown>,
@@ -2543,6 +2567,7 @@ describe("按权限档位分叉：重复命中去重（同一动作只打扰一�
     };
     // mock 的监听器类型只声明一位实参（真实宿主是 `(exec, next)` 瀑布），所以按官方签名
     // 把它整体重铸成两参调用：本用例只关心**返回的决定**，不关心 mock 的静态声明。
+    // type-escape: mock 的监听器类型只声明一位实参，本用例按官方两参瀑布签名整体重铸，只看返回的决定
     const listeners = (ctx.listeners.get(PRE_EXECUTE_EVENT) ?? []) as unknown as ((
       first: unknown,
       next: () => Promise<unknown>,
@@ -2623,6 +2648,7 @@ describe("串行命令不漏判：前段在本档放行时，后段仍要被判�
         },
       },
     };
+    // type-escape: 后段规则这条用例同样要把 unknown 监听器按 (exec, next) 瀑布签名重铸才能观察 kind
     const listeners = (ctx.listeners.get(PRE_EXECUTE_EVENT) ?? []) as unknown as ((
       first: unknown,
       next: () => Promise<unknown>,

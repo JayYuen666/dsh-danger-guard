@@ -62,7 +62,7 @@ function lessonLoopOf(context: ReportContext): LessonLoopReporter | undefined {
       bus = busRaw;
     }
   } catch {
-    bus = undefined;
+    return undefined as LessonLoopReporter | undefined;
   }
   return bus;
 }

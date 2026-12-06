@@ -172,12 +172,8 @@ export interface StatsLine {
 
 /** 并列时的键序：按码点比较（`localeCompare` 随宿主 locale 变，跨机器可能不同序）——
  *  "同一份快照渲染稳定"要的是逐字节确定的顺序。 */
-const compareKeys = (left: string, right: string): number => {
-  if (left === right) {
-    return 0;
-  }
-  return left < right ? -1 : 1;
-};
+const compareKeys = (left: string, right: string): number =>
+  Number(left > right) - Number(left < right);
 
 /** 把一份快照折成一行行"面 · 次数"的读数（渲染归卡片，这里只做**排序与裁剪**的纯活）。
  *

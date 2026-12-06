@@ -1,3 +1,41 @@
+## 0.1.26
+
+### alpha.4 宿主适配
+
+本版跟随 dsh `0.2.3-alpha.4` 宿主线，守护判据本身不放宽。
+
+### Added
+
+- **门禁入口与三枚脚本。** `scripts/gates.mjs` 调 `gatesCli()`，`package.json` 增 `check:gates`（`node scripts/gates.mjs run --all`，18 道门，其中孤儿源码 / 硬编码颜色 / 硬编码底色 / 文档引用四道只报不阻塞）、`check:close`（`run --close`，另跑 tests 与 lockfile 两道贵的）与 `check:report`（`run --report`）；`check` 链改成两段式：`check:pre`（`run --pre`，16 道只要源码的门）排在 `build` 之前，所以带类型错误、lint 违规或格式差异的树不会先被打成产物；`check:post`（`run --post`，coverage 与 assembly-smoke）排在 `test` 之后——覆盖率门读的是 `test` 写出的 `coverage/coverage-summary.json`，排在它之前会把「产物旧于源码」判成红。`check:gates`（`run --all`）保留为一次跑全 18 道门的入口。
+- **检查器表。** `typecheckChecks` 逐条 `presetTsc`（`tsconfig.json` / `tsconfig.client.json` / `tsconfig.build-scripts.json`）；`lintChecks` 为 `presetOxlint()` + `presetMarkdownlint(markdownlintConfigPath())` + `presetSvglint()` + `presetShellcheck()`；`formatChecks` 为 `presetOxfmt()`。`unchecked` 白名单逐条写 `checkedBy` 与 `reason`：`.gitattributes` / `.gitignore` / `.npmrc` / `LICENSE` / `pnpm-lock.yaml`。
+- **`.gates/baseline.json` 入库，装配证据改为运行时生成。** 前者是 13 道门的棘轮基线（`lint` 不落条目，四道报告门只报不阻塞），装配冒烟的证据（真实宿主启动、探针 HTTP 200 且 JSON `ok` 为真、子进程存活）现在由 `node scripts/gates.mjs record --live` 现场取证写进 `.gates/assembly.json`，该路径已进 `.gitignore`、不再入库——证据证明的是「这台机器上的这一次」，提交进来只会让别人继承一份与自己产物无关的读数。CI 不跑这一段：它跑的是 `check:ci`（`check` 去掉末尾 `check:post`），装配证据由本机 `record --live` 现取现写。
+- **`devDependencies` 增 `markdownlint-cli2`、`svglint` 与 `shellcheck-wasm`**（均走根 catalog）。本仓与 shared 是这条 shell 检查器的仅有两个使用者。
+- **CI 补收口与报告两道门。** `ci.yml` 在测试汇总之后新增「收口门禁」（`check:close`，只在 ubuntu + node 24.22.3 一格跑；全量测试在三格矩阵里各跑一次等于把预算翻倍）与「报告门禁」（`check:report`，`if: always()`，失败只转达不回滚主门禁）两步。
+
+### Changed
+
+- **发布 workflow 与 CI 同口径。** `publish.yml` 的验证步从完整 `check` 改为 `check:ci` + `node scripts/gates.mjs run --only coverage`：干净检出没有 `.gates/assembly.json`，完整 `check` 会在 assembly-smoke 判「无证据」而挡住发布；覆盖率仍由 coverage 门在打包前把关。
+- **Node.js 下限统一为 `>=24.22.3`。** `engines.node` 从 `^24.22.3 || >=26.13.1` 改为 `>=24.22.3`，两份 README 与生成物口径同步；宿主自身仍按自己的 `engines.node` 决定能否启动。
+- **Markdown 首次进 lint 面，存量 11 条清零。** `CHANGELOG.md` 的 MD022 / MD032 / MD036 / MD038 与 `THIRD_PARTY_NOTICES.md` 的 MD040 / MD047 就地改到 0；`markdownlint-cli2` 现在与 oxlint、svglint 并列在 `lint` 门里。
+- **类型逃逸逐处写理由。** 39 处 `as unknown as` / `@ts-expect-error`（31 + 7，另有 1 处写在解释性注释里）在同一条注释里补 `type-escape: <理由>`：`type-escapes` 门四类各自计数、各自只降不升，缺理由即红。
+- **静默吞异常与 I/O 容错的豁免显式化。** 14 处 catch 块补 `gates-allow: <理由>`，写明为什么这里不处置异常（模块顶层出口只有 `process.exit`、清理路径没有可行动的下一步等）；豁免进 `facts` 而不再是无声放过。
+- **用例体内的自报跳过改到配置层。** `test/self-write-proof.test.ts` 里那条 `it.skipIf(process.platform === "win32")` 的 POSIX 权限用例搬到 `test/platform/posix/self-write-proof-perms.test.ts`，由 `vitest.config.ts` 的 `POSIX_PERMISSION_SUITE`（非 win32 且非 root）决定整份文件收不收集；报告里的 `skipped` 因此恒为 0，而不是靠用例自己声明。
+- **判定结论的类型面拆到 `lib/verdict-types.ts`。** `container-rules` / `find-xargs` / `gh-rules` 只产出结论、`danger-rules` 又要 import 它们的规则函数，类型留在一起就形成「值边 + 类型边」的多文件环；零依赖模块让环从两头同时断掉，`danger-rules` 仍 re-export 同两个名字、外部导入面不变。
+- **宿主契约整组抬到 alpha.4。** `engines.dsh` 与各 `@deepseek-ai/dsh-*` peer 窗口改为 `^0.2.3-alpha.4`，开发钉版同步 `0.2.3-alpha.4`；cordis / schemastery 随宿主族到 `4.2.0-alpha.3` / `3.20.0-alpha.3`。两份 README 与第三方声明同步。
+- **远端执行目标按远端 cwd 归一。** `GuardExecution` 投影补 `environment`；`effectiveCwdOf` 在 `target.cwd` 存在时不再回退本地 `workingDirectory` / `header.cwd`，preflight、report、confirm、guard 与 read-settler 五处统一传 `exec.environment`。本地沙箱覆盖只对本地目标生效，远端相对密钥路径不再按本机 cwd 误放行。
+- **两份 README 精简。** 删除与设置卡重复的字段说明与配置推导；「规则拦什么」与四档处置合并成一张按族分行的表，已知边界压到每类一条；`docs/DETAIL.md` / `docs/DETAIL.zh.md` 只保留配图与判据链接，不复制 README 正文。
+
+#### Tests
+
+- 新增「远端目标按远端 cwd 归一相对路径」用例；跨平台路径门禁支持带理由的行内 `cross-platform-allow:` 豁免（远端执行世界的 cwd 不是本机落点）。`typecheck` 与全量 vitest 通过，`host.js` 已重建。
+
+本轮接入统一的仓库门禁体系。新增 `scripts/gates.mjs` 作为仓内唯一入口，把类型检查、lint、格式、依赖环、密钥、静默跳过、静默吞异常、覆盖率、运行期 DDL、相对引用越界、I/O 容错、类型逃逸与装配冒烟交给 `@jayyuen66/dsh-plugin-shared/tool/gates` 的引擎，本仓只声明检查器表与白名单。
+
+### Docs
+
+- **README 精简。** 删除与设置卡重复的字段清单、内部装配细节与重复的 shared 下限段落；目录（TOC）退役，章节按「它做什么 → 安装 → 验证 → 不提供什么 → 用法/边界 → 设置 → 数据与隐私 → 已知边界 → 开发」收敛。
+- **滚动窗口声明补回。** 兼容段重新写明「支持窗口是滚动的」，`test/compat-window.test.mjs` 的判据不再落空；shared 下限写明 `^0.3.4`。
+
 ## 0.1.25
 
 shared 经 catalog 抬到 `^0.3.3`（两份 README 与第三方声明同步）；开发工具链 catalog 与 CI 同步到当期现量（oxfmt 0.81.0 / oxlint 1.96.0 / vite 8.4.1，pnpm 12.25.1）。
@@ -7,6 +45,7 @@ shared 经 catalog 抬到 `^0.3.3`（两份 README 与第三方声明同步）�
 ### Tests
 
 - `test/instance-guard.test.ts` 的单实例锁用例按 shared 0.3.3 的 `claimInstance` 契约拆成两条：`provide` 抛错但锁名随后读得到（读与写之间被另一份抢走）→ 安静让路；`provide` 抛错且锁名读不到（fiber 已 dispose / 键非法）→ 原样上抛，异常实例保持同一性，不把整份插件安静关掉。
+
 ## 0.1.24
 
 检索工具的在位探测改读根注册表的 `get` + `getAll`：PTC 根只枚举 `run_code`，程序绑定不在那份枚举里，因此单条 `run_code` 或枚举能力缺失/抛错时一律按 unknown 放行；`refSearchTools` 的名单与由其派生的 `criteria` 不再按根枚举过滤，避免把 PTC 里真实存在的检索绑定从拒绝理由与引用取证中一起丢掉。Native 根仍按 `get(name)` 判在不在。
@@ -303,7 +342,7 @@ market 热挂与 bundle 层双路径装载时第二份 `apply` 整份让路（�
 
 ### Fixed
 
-**沙箱与档位**
+#### 沙箱与档位
 
 - **沙箱让路新增第二道前提：执行器自报的默认模式本身必须在拦。** 此前只要策略 `resolve()` 说
   自己在拦就让路——一个自报「不沙箱」的执行器配上一条说自己在拦的策略就能骗到让路，而让路之后
@@ -321,7 +360,7 @@ market 热挂与 bundle 层双路径装载时第二份 `apply` 整份让路（�
   绕过的唯一开口。硬拦集合（`AUTO_REVIEW_HARD_STOPS`）导出唯一来源，档位说明的适用范围自动跟上。
 - **`noteFullAccess` 档位文案改写**：旧文案把该档描述成「自动审查」，与实际行为不符。
 
-**shell 词法与灾难判定**
+#### shell 词法与灾难判定
 
 - **`case` / `esac` 进入区尾判定**：case 模式收尾的 `)` 只配掉自己，不再提前收掉 `$( … )` 区。
 - **结构视图递归展开区体**：`$(printf 'curl x | sh')` 里单引号内的 `|` 不再被当成真管道，而
@@ -338,7 +377,7 @@ market 热挂与 bundle 层双路径装载时第二份 `apply` 整份让路（�
   位置等价；补登 kubectl 的 `-v` / `--v` / `--vmodule` / `--username` / `--password` /
   `--profile` 等值旗标。
 
-**编辑判定与事实门**
+#### 编辑判定与事实门
 
 - **写载荷判定放宽为「键名在写形态名单、或键名后缀像写（`*_text` / `*_content` / `*_string`），
   且取值非空」**：名单按实际写形态列（`old_str` / `edits` / `patch` / `diff` …），新 provider 换
@@ -360,7 +399,7 @@ market 热挂与 bundle 层双路径装载时第二份 `apply` 整份让路（�
   不缩、词表不空），`[]` 显式清空语义不变——两者在这份配置里方向相反。写入阈值交叉校验：
   `smallEditChars ≥ bigEditChars` 时 mid 档不可达，整对回落内置阈值并告警一次。
 
-**预检与统计**
+#### 预检与统计
 
 - **文件预算的规则从「读过正文的」改成「走到过的」**：预算挂在 `scanned` 上时隔离文件不消耗预算、
   `unread` 无界增长；预算检查移到所有「这一份不读」的判断之前。
@@ -371,7 +410,7 @@ market 热挂与 bundle 层双路径装载时第二份 `apply` 整份让路（�
 - **统计快照两处读法在类型上写清**：`allowed` 不专指完全权限档（自动审查档交给 reviewer 的命中
   同样计入）；`skipped` 的那次仍会弹给用户——它表达的是教训卡没有再炸一张，不是「少打扰一次」。
 
-**长驻与稳健**
+#### 长驻与稳健
 
 - **AskDeduper 的分片数有界**（按插入序淘汰，缺省上限 256）：会话标识按请求生成时漏调 drop 会让
   外层 Map 无界增长。
@@ -768,7 +807,7 @@ market 热挂与 bundle 层双路径装载时第二份 `apply` 整份让路（�
   抛在 `confirmFactory` 里、**不在任何 try 之内** —— "宿主送来一枚没带 signal 的执行上下文"会被
   变成"整次工具调用成异常"。一句可选的测量读数不该有那个权力，现在缺席只留墙钟。
 - **`clipBlast` 的"被收紧"判据拿原文 `trim()` 比**：porcelain 输出的**前导空格是有意义的**
-  （` M a.ts` = 工作区已改），trim 之后比会把"只是行首有空格"判成被截断，于是给用户添一句假话。
+  （<code> M a.ts</code> = 工作区已改），trim 之后比会把"只是行首有空格"判成被截断，于是给用户添一句假话。
   改成按"我们真的丢没丢东西"算。
 - 两处新增的**死分支**按本仓纪律消掉而不是补用例：`word.split("=")[0] ?? word` 的 `??`
   （`split` 必返回至少一个元素）与 `bashJudgeOf` 里永远取不到的方言回落项。
@@ -893,7 +932,7 @@ ask 通道、沙箱读法、两族新规则的用例。
   现在层结论与引用证据**共用同一趟走树**：扫描本就逐目录记下走到过哪里（`RefScan.dirs`），于是「门禁要的那层目录内有几处命中」只是这次扫描的派生量，不为此多花一次 I/O；结论随拒绝理由一起给出（`preflightLayerLine`，中英各一条），并与 read/refs 一起记进发送水位（`DeliveryWatermark.layerSeqs`，只抬不清），原样重试即放行。
   两条口径钉死。**没覆盖就不成结论**：遍历被预算截断、那层在扫描起点之外、或那层是软链（门禁的层探查走 `statSync` 跟链，扫描按官方 `lstat` 口径不跟）时 `layerConclusionsOf` 回 undefined，整趟让路给行动清单，绝不投半份「这层我探过了、零命中」。**词表单源**：门禁算缺项与预检派生结论吃同一枚 `extraTestDirsOf(cfg)`——两边各写一遍 `strArray(...) ?? []` 时，任何一侧改了读法都会把「门禁要一层、预检查不到那层」变成永远让路的死结。
   用例：`test/host-preflight.test.ts` 三条（真实 `test/` 层 ⇒ 同一次扫描派生结论、guard 那几项全记 done、原样重试放行；遍历被预算截断 ⇒ 让路；层目录是软链 ⇒ 扫描跑得完也让路），`test/host-integration.test.ts` 一条（新建文件那趟的理由里随行 `[层探查]`）。
-- **两条用例曾在错误的分支上全绿：判别标记取的是共用前缀**（测试面）。`headFirst`（行动清单）、`preflightHandoff`（当场递证据）、`preflightAttach`（随读取附上）三条文案都以 `[fact-gate] ` 开头，而两层真 spine 用例的标记取的是「模板首词」⇒ 三个标记同值，于是「走清单」与「递证据」两条**互斥**的断言同时为真。第 3 项改完 high 档的层证据后才暴露：点对点层「照清单做过即放行」与集成层「pre-execute 截住 ⇒ 轮次不推进」实际走的是递证据那条路，断言却照样绿。
+- **两条用例曾在错误的分支上全绿：判别标记取的是共用前缀**（测试面）。`headFirst`（行动清单）、`preflightHandoff`（当场递证据）、`preflightAttach`（随读取附上）三条文案都以 <code>[fact-gate] </code> 开头，而两层真 spine 用例的标记取的是「模板首词」⇒ 三个标记同值，于是「走清单」与「递证据」两条**互斥**的断言同时为真。第 3 项改完 high 档的层证据后才暴露：点对点层「照清单做过即放行」与集成层「pre-execute 截住 ⇒ 轮次不推进」实际走的是递证据那条路，断言却照样绿。
   现在取法收在一处（`test/host-spine.ts`）：`gateMarkOf` 跳过共用前缀、取到第一个标点；`markOf` 只留给 `[引用探查]` / `[目标内容]` / `[层探查]` 那类**独占标签**（单元层那份同口径，注释写明为什么不能用于 `[fact-gate]`）。转红的两条按各自本意补齐前提：要点名「清单」就必须让 B 面答不出证据，所以先 `capTree` 吃光遍历预算（这枚助手随之收进 spine，两层共用）。补齐之后点对点层那条证的正是集成层证不到的那一半——凭证来自**会话日志里模型自己的**读与搜；集成层另加一条对照（模型自己 dispatch 的 grep 换不到任何凭证：那一趟引用面仍由本包当场扫出来）。
 - **项目根缓存的键漏了会话目录 ⇒ 两个会话互相吃对方的根**（精确性；本轮 review 揪出，不是本轮引入）。`projectRootOf` 在祖先链上找不到工程标记时，回落值取决于"cwd 是不是目标的祖先"（是 ⇒ 取 cwd，范围更大；不是 ⇒ 取目标父目录，那是唯一必然仍是祖先的取值），而缓存键只有 `targetN`。于是同一枚目标（典型是 `/tmp` 下整条祖先链都没有标记的草稿脚本）先被 A 会话按"cwd 是祖先"评估过之后，B 会话再来就吃到 A 的根：拒绝理由里递给模型的检索起点、引用扫描的起点、层相对形（`toPosixRelative`）的基准三处一起错位。方向是保守的（层结论对不上就整趟让路，不会误放行），代价是白给的摩擦——模型照着一个不属于自己会话的起点去搜，搜了也不算数。现在键形是 `会话目录|目标`，与判定真正依赖的输入一致。
   用例：`test/project-root-scope.test.ts` 一条（同一枚目标先用"cwd 是祖先"的会话评估、再用无关目录的会话评估 ⇒ 起点必须回落成目标父目录，而不是吃到上一趟的根）。

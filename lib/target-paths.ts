@@ -85,7 +85,7 @@ function processPathOf(fs: PreflightFs, target: FsTarget): string | undefined {
   try {
     real = fs.processPath(target);
   } catch {
-    real = undefined;
+    return undefined as string | undefined;
   }
   return real;
 }
@@ -104,7 +104,8 @@ export function rememberObservedPath(fs: PreflightFs | undefined, target: FsTarg
       rememberOfficialPath(target.displayPath, undefined, processPathOf(fs, target));
     }
   } catch {
-    // 见上：这里抛出去，代价是别人那次工具调用失败。
+    // gates-allow: 这是给「下一次判定」记的旁路表，不是这次工具调用的结果；preflight 面板
+    // 抛错（对象被冻结、displayPath 形状怪）时若往外传，代价是别人那次调用直接失败。
   }
 }
 

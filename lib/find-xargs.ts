@@ -7,7 +7,7 @@
 // 判据本体只依赖调用方注入的投影函数（段切分、词法、命令头、bin 名、灾难目标），
 // 这样本模块不必反向 import danger-rules 的私有实现，也不会形成运行期环。
 
-import type { BashVerdict } from "./danger-rules.ts";
+import type { BashVerdict } from "./verdict-types.ts";
 import type { ShellToken } from "./command-segments.ts";
 
 /** 调用方注入的判定依赖；每一项都来自 danger-rules 里同一套投影，避免两套读法漂移。 */

@@ -530,6 +530,7 @@ describe("bashDanger：可配置词表", () => {
 describe("bashDanger：边界与防御式", () => {
   it("空串/非字符串放行", () => {
     assert.equal(bashDanger(""), undefined);
+    // type-escape: 要触达运行期类型守卫的否定分支，签名收 string，只能拿 undefined 经 unknown 冒充非字符串样本
     assert.equal(bashDanger(undefined as unknown as string), undefined);
   });
 
@@ -683,6 +684,7 @@ describe("密钥检查的解析形清单：本机 realpath 与官方后端那一
   it("解析形不是数组（形状坏了）⇒ 也当没有，不抛", () => {
     // 用非可迭代值：`[...123]` 会抛「resolved is not iterable」，而字符串会被摊成字符
     // 静静通过——拿字符串当坏样本抓不住这条。
+    // type-escape: 夹具要伪造畸形返回值（非数组）以触达形状坏了当没有的防御分支，类型层不许造这种坏样本
     const broken = { "/w/proj/main.rs": 123 } as unknown as Record<string, string[]>;
     assert.doesNotThrow(() =>
       editDanger({ file_path: "/w/proj/main.rs" }, { resolvedPaths: broken }),
