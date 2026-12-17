@@ -26,9 +26,14 @@ import { DEFAULT_BIG_EDIT_CHARS, DEFAULT_SMALL_EDIT_CHARS } from "../lib/fact-ga
 import { call as fxCall, result as fxResult } from "./fixtures/events.ts";
 // 事件类型与生产代码（host.ts）同源：官方判别联合由 shared 具名 re-export。
 import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/tool";
+import { mockProjectionsRegistry } from "./mock-projection.ts";
 
 // ── 轻量宿主替身（同 test/host.test.ts契约，只实现本用例用到的类型）──────────
 interface MockCtx {
+  inject: (
+    deps: readonly string[],
+    activate: (child: Record<string, unknown>) => unknown,
+  ) => unknown;
   tools: {
     guard: (fn: (exec: { name?: string; arguments?: unknown }) => string | undefined) => () => void;
   };
@@ -49,6 +54,11 @@ interface MockCtx {
 function createMockCtx(): MockCtx {
   const ctx: MockCtx = {
     guardInstalled: null,
+    inject(deps, activate) {
+      if (deps.includes("sessionProjections")) {
+        activate({ sessionProjections: mockProjectionsRegistry() });
+      }
+    },
     effects: [],
     // 内置默认底座 + 本文件关心的开关（与迁移前 register 的 base 同一份唯一来源）
     value: { ...BUILTIN_BASE },
@@ -100,7 +110,7 @@ const fire = (
   ctx.guardInstalled!.fn({
     name: "edit",
     arguments: { file_path: target, ...args },
-    agent: { session: { id: sessionId, snapshotEvents: () => log } },
+    agent: { session: { id: sessionId, events: () => log } },
   } as never);
 
 /** 事件构造器：callId 串联 tool/call → tool/result（缺 result 不算证据）。
@@ -209,7 +219,7 @@ const fireWith = (
   ctx.guardInstalled!.fn({
     name,
     arguments: args,
-    agent: { session: { id, snapshotEvents: () => log } },
+    agent: { session: { id, events: () => log } },
   } as never);
 
 /** 建一个临时夹具根，并**从 `realpath` 结果派生**路径串。
@@ -476,7 +486,7 @@ describe("host 运行路径接线（三档分级、层要求与外部改动归�
       const denied = ctx.guardInstalled!.fn({
         name: "write",
         arguments: { file_path: targetA, content: FILE_CONTENT_BEFORE },
-        agent: { session: { id: "write-up", snapshotEvents: () => log } },
+        agent: { session: { id: "write-up", events: () => log } },
       } as never);
       assert.ok(denied !== undefined, "write 取不到写面大小 → 保守升档，不放行");
       assert.match(denied, /引用|grep|zg_search/u, "升档后要求引用探查");

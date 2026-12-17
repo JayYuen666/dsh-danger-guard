@@ -122,9 +122,10 @@ function inlinedDependencies(inlinedModules: readonly string[]): string[] {
 describe("danger-guard 两份 host 产物的外部化", () => {
   it("host.js：跨包依赖都是裸说明符，且一个都没被内联（结构性判据）", async () => {
     const { code: host, inlinedModules } = await buildHostReport();
-    assert.ok(
+    assert.equal(
       hasSpecifier(host, "@deepseek-ai/dsh-brand"),
-      "dsh-brand 必须外部化（规则 A：值导入落 peerDependencies，不进 dependencies）",
+      false,
+      "host.js 不再读取已弃用的 snapshotEvents，也不再导入 dsh-brand",
     );
     assert.equal(
       hasSpecifier(host, SHARED_TOOL),

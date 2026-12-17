@@ -29,6 +29,7 @@ import { BLAST_COMMANDS } from "../lib/blast-radius.ts";
 import { call as fxCall, result as fxResult } from "./fixtures/events.ts";
 // 事件类型与生产代码（host.ts）同源：官方判别联合由 shared 具名 re-export。
 import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/tool";
+import { mockProjectionsRegistry } from "./mock-projection.ts";
 import type { Events } from "@deepseek-ai/cordis";
 
 /** `tools/pre-execute` 的返回域（与 host.ts 里那枚读法同一条：`Awaited<ReturnType<next>>`）。 */
@@ -89,7 +90,7 @@ interface GuardCall {
       session?: {
         id?: unknown;
         header?: { cwd?: unknown };
-        snapshotEvents?: () => readonly SessionEvent[];
+        events?: () => readonly SessionEvent[];
       };
     };
   }) => string | undefined;
@@ -115,6 +116,10 @@ interface ReportPayload {
 }
 
 interface MockCtx {
+  inject: (
+    deps: readonly string[],
+    activate: (child: Record<string, unknown>) => unknown,
+  ) => unknown;
   tools: {
     guard: (fn: GuardCall["fn"]) => () => void;
     /** Native 根枚举直接暴露的工具；PTC 根只暴露 run_code。 */
@@ -154,7 +159,7 @@ type GuardExecParam = GuardCall["fn"] extends (exec: infer Exec) => unknown ? Ex
 const editExecWithEvents = (id: string): GuardExecParam => ({
   name: "edit",
   arguments: { file_path: EDIT_TARGET_PATH },
-  agent: { session: { id, header: { cwd: FIXTURE_ROOT }, snapshotEvents: () => [] } },
+  agent: { session: { id, header: { cwd: FIXTURE_ROOT }, events: () => [] } },
 });
 
 /** 无事件流的 edit 调用（证据不可判定 → 首拒给行动清单、重试走 indeterminate）。 */
@@ -180,7 +185,7 @@ function evidenceLog(): SessionEvent[] {
 const editExecWithEvidence = (id: string): GuardExecParam => ({
   name: "edit",
   arguments: { file_path: EDIT_TARGET_PATH },
-  agent: { session: { id, header: { cwd: FIXTURE_ROOT }, snapshotEvents: () => evidenceLog() } },
+  agent: { session: { id, header: { cwd: FIXTURE_ROOT }, events: () => evidenceLog() } },
 });
 
 /** MCP 读 `read_multiple_files` 版的取证日志：目标在 `paths` 数组里，不是单值 `file_path`。
@@ -217,7 +222,7 @@ const editExecWithMcpWrite = (id: string): GuardExecParam => ({
   name: "edit",
   arguments: { file_path: EDIT_TARGET_PATH },
   agent: {
-    session: { id, header: { cwd: FIXTURE_ROOT }, snapshotEvents: () => mcpWriteLog() },
+    session: { id, header: { cwd: FIXTURE_ROOT }, events: () => mcpWriteLog() },
   },
 });
 
@@ -226,7 +231,7 @@ const editExecWithMcpRead = (id: string): GuardExecParam => ({
   name: "edit",
   arguments: { file_path: EDIT_TARGET_PATH },
   agent: {
-    session: { id, header: { cwd: FIXTURE_ROOT }, snapshotEvents: () => mcpReadEvidenceLog() },
+    session: { id, header: { cwd: FIXTURE_ROOT }, events: () => mcpReadEvidenceLog() },
   },
 });
 
@@ -240,14 +245,14 @@ function readOnlyLog(): SessionEvent[] {
 const editExecReadOnly = (id: string): GuardExecParam => ({
   name: "edit",
   arguments: { file_path: EDIT_TARGET_PATH },
-  agent: { session: { id, header: { cwd: FIXTURE_ROOT }, snapshotEvents: () => readOnlyLog() } },
+  agent: { session: { id, header: { cwd: FIXTURE_ROOT }, events: () => readOnlyLog() } },
 });
 
 /** 零证据的 edit 调用（必拒路径）：降级用例用它数内置 maxDenies 的配额轮次。 */
 const editWithoutEvidence = (id: string): GuardExecParam => ({
   name: "edit",
   arguments: { file_path: path.join(FIXTURE_ROOT, "src", "fallback.ts") },
-  agent: { session: { id, header: { cwd: FIXTURE_ROOT }, snapshotEvents: () => [] } },
+  agent: { session: { id, header: { cwd: FIXTURE_ROOT }, events: () => [] } },
 });
 
 const DEFAULT_CTX_VALUE: Config = { ...BUILTIN_BASE, enabled: true, factGateEnabled: true };
@@ -255,6 +260,11 @@ const DEFAULT_CTX_VALUE: Config = { ...BUILTIN_BASE, enabled: true, factGateEnab
 function createMockCtx(bus: LessonLoopSpy = {}, value?: Partial<Config>): MockCtx {
   const ctx: MockCtx = {
     guardInstalled: null,
+    inject(deps, activate) {
+      if (deps.includes("sessionProjections")) {
+        activate({ sessionProjections: mockProjectionsRegistry() });
+      }
+    },
     effects: [],
     // 该条目现在会注册一枚 Typert Remote 服务（`ctx.reflect.provide` 是它的注册路径，见
     // lib/stats-remote.ts）。真宿主里 `reflect` 恒在，手写 mock 里补一枚最小替身就够 ——
@@ -614,7 +624,7 @@ describe("session/disposed 释放 fact-gate 会话分片", () => {
   it("无事件历史的会话：首拒→indeterminate；dispose 后重建回到首拒", () => {
     const ctx = createMockCtx();
     applyPlugin(ctx);
-    // 无 snapshotEvents → 证据不可判定：首拒给行动清单
+    // 无 events → 证据不可判定：首拒给行动清单
     const first = ctx.guardInstalled!.fn(editExecNoEvents("s-d"));
     assert.equal(typeof first, "string");
     // 第二次重试 → indeterminate（交互式确认，不消耗配额）
@@ -1105,7 +1115,7 @@ async function makeCwdPair(): Promise<{ root: string; stale: string; live: strin
 const relEditExec = (id: string, stale: string): GuardExecParam => ({
   name: "edit",
   arguments: { file_path: "ssh/authorized_keys", new_string: "x\n" },
-  agent: { session: { id, header: { cwd: stale }, snapshotEvents: () => [] } },
+  agent: { session: { id, header: { cwd: stale }, events: () => [] } },
 });
 
 describe("会话当前工作目录：判据跟到 cd 之后（ctx.workingDirectory）", () => {
@@ -1210,7 +1220,7 @@ describe("会话当前工作目录：判据跟到 cd 之后（ctx.workingDirecto
       const exec = (id: string): GuardExecParam => ({
         name: "edit",
         arguments: { file_path: "src/a.ts", new_string: "export const a = 2;\n" },
-        agent: { session: { id, header: { cwd: stale }, snapshotEvents: () => log } },
+        agent: { session: { id, header: { cwd: stale }, events: () => log } },
       });
       const ctx = createMockCtx();
       ctx.workingDirectory = { get: () => live };
@@ -1252,7 +1262,7 @@ describe("会话当前工作目录：判据跟到 cd 之后（ctx.workingDirecto
       const edit = (): GuardExecParam => ({
         name: "edit",
         arguments: { file_path: "src/a.ts" },
-        agent: { session: { id: "s-fact-key", header: { cwd: first }, snapshotEvents: () => log } },
+        agent: { session: { id: "s-fact-key", header: { cwd: first }, events: () => log } },
       });
       assert.equal(typeof ctx.guardInstalled!.fn(edit()), "string", "项目一：首拒");
       assert.equal(ctx.guardInstalled!.fn(edit()), undefined, "项目一：熬满配额放行");
@@ -1377,7 +1387,7 @@ describe("ask 档的爆炸半径预演：宿主侧读法与接线", () => {
     name: "bash",
     arguments: { command: "git reset --hard" },
     signal: new AbortController().signal,
-    agent: { session: { id: "s-1", header: { cwd: FIXTURE_ROOT }, snapshotEvents: () => [] } },
+    agent: { session: { id: "s-1", header: { cwd: FIXTURE_ROOT }, events: () => [] } },
   };
 
   it("`ask` 档会跑表里那条只读预演，结果接进 `reason` 与 `displayReason`", async () => {
@@ -1415,7 +1425,7 @@ describe("ask 档的爆炸半径预演：宿主侧读法与接线", () => {
     const denied = ctx.guardInstalled!.fn({
       name: "bash",
       arguments: { command: "rm -rf /" },
-      agent: { session: { id: "s-1", header: { cwd: FIXTURE_ROOT }, snapshotEvents: () => [] } },
+      agent: { session: { id: "s-1", header: { cwd: FIXTURE_ROOT }, events: () => [] } },
     });
     assert.ok(denied !== undefined, "deny 档照旧硬拒");
     assert.equal(specs.length, 0, "deny 档一枚子进程都不该起");
@@ -1427,7 +1437,7 @@ describe("ask 档的爆炸半径预演：宿主侧读法与接线", () => {
       name: "bash",
       arguments: { command: "terraform destroy" },
       signal: new AbortController().signal,
-      agent: { session: { id: "s-1", header: { cwd: FIXTURE_ROOT }, snapshotEvents: () => [] } },
+      agent: { session: { id: "s-1", header: { cwd: FIXTURE_ROOT }, events: () => [] } },
     };
     const decision = askArmOf(await runPreExecute(ctx, exec));
     assert.equal(specs.length, 0, "表里没有它的预演命令");

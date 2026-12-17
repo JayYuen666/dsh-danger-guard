@@ -29,9 +29,14 @@ import { SETTINGS_READER } from "../lib/settings-schema.ts";
 // 会话日志出自官方 SessionEvent夹具构造器（信封必填位与 `brand` 标记都在夹具里补一次）。
 import { call as fxCall, result as fxResult } from "./fixtures/events.ts";
 import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/tool";
+import { mockProjectionsRegistry } from "./mock-projection.ts";
 
 // ── 轻量宿主替身（同 test/host-tier-settings.test.ts契约，只实现本用例用到的类型）──
 interface MockCtx {
+  inject: (
+    deps: readonly string[],
+    activate: (child: Record<string, unknown>) => unknown,
+  ) => unknown;
   tools: {
     guard: (fn: (exec: { name?: string; arguments?: unknown }) => string | undefined) => () => void;
   };
@@ -48,6 +53,11 @@ interface MockCtx {
 function createMockCtx(): MockCtx {
   const ctx: MockCtx = {
     guardInstalled: null,
+    inject(deps, activate) {
+      if (deps.includes("sessionProjections")) {
+        activate({ sessionProjections: mockProjectionsRegistry() });
+      }
+    },
     effects: [],
     value: { ...BUILTIN_BASE },
     tools: {
@@ -98,7 +108,7 @@ function fire(
       session: {
         id: req.sessionId,
         header: { cwd: req.cwd },
-        snapshotEvents: () => req.log ?? [],
+        events: () => req.log ?? [],
       },
     },
   } as never);

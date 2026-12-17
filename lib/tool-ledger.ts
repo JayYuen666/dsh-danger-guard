@@ -10,16 +10,16 @@
  * `ownEvents`）官方全标了 `@deprecated`（"new calls are prohibited"）。
  *
  * 折什么：只折台账所需的行（`calls` / `results` + 日志长度），逐字段实现**复用 shared 的
- * `toolEventRowsOf`**（同一份代码，不是第二份抄本）——折叠路径（`applyEvent`）与回退扫描路径若各写一遍
+ * `toolEventRowsOf`**（同一份代码，不是第二份抄本）——折叠路径与测试夹具的扫描路径若各写一遍
  * 字段读取，就会在同一串事件上给出不同的证据链，那是这道闸门的 fail-open。
  * 策略（哪些工具算检索、判据规则、文案）**不进**状态：那些值每次判定现读 settings，
  * 折进状态会让"用户改了名单"不再生效。
  *
- * 什么时候不采信（⇒ 读侧交回 `undefined`，host 回退全量扫描 = 迁移前行为）：
+ * 什么时候不采信（⇒ 读侧交回 `undefined`，判定按证据不可判定降级）：
  *   - `dropped`：台账行数越过 `LEDGER_WINDOW` 被清（长跑会话），或折叠起点不在日志开头
  *     （`event.seq` 相对已折长度跳号 = 官方 drive 只把尾部事件交给了本单元）；
  *   - 形状不符（key 未注册 / 持久缓存回填坏值 / 宿主漂移）。
- * 方向一律是"退回更保守的读法"，绝不拿一份可能不全的台账充当完整证据。
+ * 方向一律是"交回不可判定"，绝不拿一份可能不全的台账充当完整证据。
  */
 
 import { z } from "zod";
@@ -46,7 +46,7 @@ const intSchema = z.int().nonnegative();
  * 状态里的台账行 = `ToolCallRecord` / `ToolResultRecord` 的同字段 JSON 形态：
  * "没有这个值"一律写成 `null`。持久缓存按 JSON 往返，而 `undefined` 键会被
  * `JSON.stringify` 整个丢掉——`z.string().optional()` 那种"必填但可为 undefined"的形状
- * 回填时必然解析失败（官方 `restore` 随即丢行，本包就永久只剩回退扫描）。
+ * 回填时必然解析失败（官方 `restore` 随即丢行，本包永久落在不可判定降级）。
  *
  * `name` 是唯一一个**不留** `null` 哨兵的字段：它在 shared 侧已经是必填串——少一个可用 name
  * 的 tool/call 由 shared 的扫描层整条滤掉、不出行（`callRecordOf` 两条分支都过 `usableName`）。
@@ -94,7 +94,7 @@ export interface ToolLedger {
   results: LedgerResultRow[];
   /** 已折入的最新事件位 + 1 = 全量扫描里的 `evs.length`（logSeq / 外部改动基准）。 */
   length: number;
-  /** 台账不再完整 ⇒ 读侧回退扫描（粘性：作废后只跟长度，不再维护行）。 */
+  /** 台账不再完整 ⇒ 读侧交回不可判定（粘性：作废后只跟长度，不再维护行）。 */
   dropped: boolean;
 }
 
@@ -121,7 +121,7 @@ const toolLedgerSchema: z.ZodType<ToolLedger> = z
   })
   // 字段类型之外的两条**结构不变量**（host 把 `length` 当 logSeq 新鲜度基准、把
   // "更靠后的行即更新的证据"当隐含前提——坏缓存破坏它们时判定会基于错位的水位，
-  // 且不会像其它坏形状那样退回全量扫描）：
+  // 且不会像其它坏形状那样交回不可判定）：
   //   1. 行在各表内按 `seq` 严格升序；
   //   2. `length` 严格大于任何行内 `seq`（空表时只需非负，intSchema 已保证）。
   .superRefine((value, ctx) => {
@@ -189,7 +189,7 @@ function callRecordOf(row: LedgerCallRow): ToolCallRecord {
  * 缺可用 name 的记录交回 `undefined`（整条不折进台账），而不是写一行 `name: undefined`。
  * 这不是重复 shared 的过滤，是**写侧的自卫**：本表的状态 schema 要求 name 是必填串，
  * 一旦写进一个 undefined 行，整份投影在 `asLedger` 那里就再也解析不回来——不是少一行，
- * 是整份台账永久作废、宿主每次判定都退回全量扫描（= 迁移前的慢路径）。官方拦不住这种事件
+ * 是整份台账永久作废、宿主每次判定都按不可判定降级。官方拦不住这种事件
  * （`validateSessionEventData` 自述不校验完整载荷）。
  * 判据与 shared 的 `usableName` 同形：非串、或空串都算没有。
  *
@@ -226,19 +226,19 @@ function resultRowOf(record: ToolResultRecord): LedgerResultRow {
 
 /**
  * 一条已提交事件的转移。行下标用 `event.seq`：官方把 `seq = log.length` 写成连号契约
- * （dsh-session index.d.ts 的 `get seq()` 注记），所以它与 `snapshotEvents(0)` 返回数组的
- * 下标同一个值——也就是 `scanToolEvents` 记进 `seq` 的那一位。两条读法因此同序同值。
+ * （dsh-session index.d.ts 的 `get seq()` 注记），所以它与按序事件数组的下标同一个值——
+ * 也就是 `scanToolEvents` 记进 `seq` 的那一位。两条读法因此同序同值。
  */
 function applyEvent(state: ToolLedger, event: SessionEvent): ToolLedger {
   const { seq } = event;
   const length = Math.max(state.length, seq + 1);
   if (state.dropped) {
-    // 已作废：只跟长度（回退路径自己读全量日志，这份表没人再读）。
+    // 已作废：只跟长度（读侧按不可判定降级，这份表没人再读）。
     return { ...state, length };
   }
   // 幂等自卫：`seq < state.length` = 该事件位已折过（持久缓存回填后重放、宿主重发送、
   // 非严格递增的发送）。再折一遍会在表尾追加同一事件的第二份拷贝——既让证据链重复，
-  // 也会提前撞上窗口作废（之后每次判定都退回全量扫描）。与其余越界情况一样，这里
+  // 也会提前撞上窗口作废（之后每次判定都按不可判定降级）。与其余越界情况一样，这里
   // 不信"官方保证只投新事件"的口头契约。
   if (seq < state.length) {
     return state;

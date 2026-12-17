@@ -10,6 +10,7 @@
 //
 // 夹具用真实 Context（不是手写 mock）：卸载后备挂在 ctx.effect 上，只有真的 dispose
 // 一条 fiber 才会跑到 disposer，手写 mock 的 effects 数组验不了这条链。
+import { mockProjectionsRegistry } from "./mock-projection.ts";
 import { describe, it, beforeAll, afterAll, afterEach } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm, writeFile, utimes } from "node:fs/promises";
@@ -92,6 +93,7 @@ describe("派生台账的生命周期", () => {
     });
     const value: Config = { ...BUILTIN_BASE, strictMode: true };
     ctx.provide(SETTINGS_READER, { read: (): Config => value });
+    ctx.provide("sessionProjections", mockProjectionsRegistry());
     await ctx.plugin({
       name: "danger-guard-ledger",
       inject: ["tools", "settings"],
@@ -122,7 +124,7 @@ describe("派生台账的生命周期", () => {
       predicate({
         name: "edit",
         arguments: { file_path: target },
-        agent: { session: { id: sessionId, header: { cwd: root }, snapshotEvents: () => [] } },
+        agent: { session: { id: sessionId, header: { cwd: root }, events: () => [] } },
       }) ?? ""
     );
   }
@@ -133,7 +135,7 @@ describe("派生台账的生命周期", () => {
     return predicate({
       name: "edit",
       arguments: { file_path: target },
-      agent: { session: { id: sessionId, header: { cwd: root }, snapshotEvents: () => log } },
+      agent: { session: { id: sessionId, header: { cwd: root }, events: () => log } },
     });
   }
 

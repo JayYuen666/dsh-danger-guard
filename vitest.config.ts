@@ -20,7 +20,7 @@ const parseSource = (code: string, id: string): ReturnType<typeof parseAst> =>
 const POSIX_PERMISSION_SUITE = process.platform !== "win32" && process.getuid?.() !== 0;
 
 // 公共配置（test.include / environment / testTimeout / provider / exclude / reporter /
-// reportsDirectory / 四项 100% 判据）在 shared/config/vitest.base.ts 唯一来源；这里只留本包差异。
+// reportsDirectory）在 shared/config/vitest.base.ts 唯一来源；四项 100% 由 gates 的 coverage 门判。这里只留本包差异。
 // ⚠ `test` 块是**浅合并**（base 里 `{ ...baseTest, ...test }` 整块展开）：本包的 setupFiles
 // 会整体替换公共层同名键。约束随之而来——公共层若将来新增 setupFiles（全局 mock、env 注入），
 // 必须同步把那份名单并进这里，不能指望自动追加。

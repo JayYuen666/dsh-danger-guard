@@ -1,3 +1,11 @@
+## 0.1.27
+
+### 退役
+
+本包已并入 [`@jayyuen66/dsh-sentinel`](https://www.npmjs.com/package/@jayyuen66/dsh-sentinel)，成为它的守卫段。
+本版没有运行期改动：只加 README 顶部横幅、跟上一句 locale 描述、抬一格版本号。
+新装请直接装 sentinel；已装本包的机器按 README 横幅里那三步换过去。
+
 ## 0.1.26
 
 ### alpha.4 宿主适配

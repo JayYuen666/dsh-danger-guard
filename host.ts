@@ -19,17 +19,7 @@
 //
 // 运行方式：dsh cordis Loader 直接 import 本 .ts（靠 Node 的类型剥离）。
 // schemastery 的值导入只发生在 lib/settings-schema.ts，也就是定义设置条目的那个文件。
-// @deepseek-ai/* 里本文件有**两处**值导入：`@deepseek-ai/dsh-brand` 的 `brandNumber`
-// 与 `@deepseek-ai/dsh-llm` 的 `createUserMessage`。
-// brandNumber 的理由：官方的 `SessionLogOffset`（dsh-session 的编译期类型品牌，
-// `number & { [BRAND]: "SessionLogOffset" }`），type-only 面没有任何构造口，而 lint 的
-// `typescript/no-unsafe-type-assertion` 禁止用 `as` 硬造——唯一合法的送法就是 dsh-brand 的
-// `brandNumber`。它是 dsh-brand 的恒等函数，且该包
-// 自述「不拥有任何具体域值，也不保留任何运行时身份或可变状态，独立安装的副本产出可互换的
-// 值」），所以把 dsh-brand 落在 **peerDependencies**（并同步进 devDependencies 供本仓编译）、产物里按包名引用：
-// 官方自述它不保留运行时身份，而只写 devDependencies（不进 peer）会被 rolldown 把函数体内联
-// 进 host.js（等于每包各持一份官方实现）；写进 dependencies 更糟——消费方 profile 是 hoisted
-// 安装，它会物化成第二份真实目录，见 test/publish-manifest.test.ts 的那条门禁。
+// @deepseek-ai/* 里本文件只有一处值导入：`@deepseek-ai/dsh-llm` 的 `createUserMessage`，
 // 其余 @deepseek-ai/* 一律 type-only。
 
 import os from "node:os";
@@ -40,7 +30,7 @@ import type { Context, Events } from "@deepseek-ai/cordis";
 // 官方工具契约（type-only）：`ctx.tools` 的宿主服务与 guard 谓词收到的执行上下文都直接从
 // `ToolRuntime` / `ToolExecution` 上取（见下方 GuardService / GuardExecution），本文件一个字
 // 都不再重述它们的签名。dsh-tools 是 devDependency，产物里不能出现对它的运行时引用。
-import type { ToolEnvironmentTarget, ToolExecution, ToolRuntime } from "@deepseek-ai/dsh-tools";
+import type { ToolHostTarget, ToolExecution, ToolRuntime } from "@deepseek-ai/dsh-tools";
 import type { SettingsForms } from "@deepseek-ai/dsh-settings";
 // 官方文件系统接口（type-only）：预检的取证 I/O 全部走它，不再假定"本地盘就是工具的那个执行世界"
 //（理由见 lib/preflight-scan.ts 的 PreflightFs 注释）。本包只读六位，故连类型一起用投影；
@@ -187,8 +177,6 @@ import {
   messagesFor,
   resolveLocalePreference,
   applyPatchTargetsOf,
-  scanToolEvents,
-  type SessionEvent,
   type ToolCallRecord,
   isRecord,
   isWorkingDirectory,
@@ -198,14 +186,12 @@ import {
 // `SessionEvent` 是**官方**判别联合（shared 从 @deepseek-ai/dsh-session 原样 re-export，
 // 两个 PTC 变体由 @deepseek-ai/dsh-tools/types 官方增强并入）：本文件不再自声明
 // 「最小投影」，按 event.type 分支即收窄 data，宿主换形状就编译不过。
-// 取证台账投影：单元 + 读侧换算 + 采信门（台账不可信 ⇒ undefined ⇒ 回退全量扫描）。
+// 取证台账投影：单元 + 读侧换算 + 采信门（台账不可信 ⇒ undefined ⇒ 证据不可判定）。
 import { asLedger, callsOf, resultsOf } from "./lib/tool-ledger.ts";
 import type { ResultLedgerRow, ToolLedger } from "./lib/tool-ledger.ts";
-// 会话只读取接口（SessionLogFace）与日志偏移的类型品牌都对齐到官方声明：`Session` 是
-// @deepseek-ai/dsh-session 的类型（名义比较，故只 Pick 成员而不取整类），
-// `SessionLogOffset` 是带类型品牌的数，`brandNumber` 是它唯一的合法构造口（见文件头）。
-import { brandNumber } from "@deepseek-ai/dsh-brand";
-import type { Session, SessionLogOffset } from "@deepseek-ai/dsh-session";
+// 会话只读取接口（SessionLogFace）对齐到官方声明：`Session` 是 @deepseek-ai/dsh-session 的
+// 类型（名义比较，故只 Pick 成员而不取整类）。
+import type { Session } from "@deepseek-ai/dsh-session";
 // 预检注入用官方的消息构造器（**值导入**）：注入必须是一条真会话事件，自己拼一个
 // `{role:"user", content, source}` 字面量等于绕开官方的 id 铸造与深冻结——那两件事都不是
 // 本包该复刻的（`MessageId` 是类型品牌，`createMessage` 才是它唯一的合法构造口）。
@@ -256,10 +242,9 @@ type OfficialAgent = NonNullable<ToolExecution["agent"]>;
  *    `OfficialAgent` 交出，官方任一环改名即在此编译不过），值域换成 `SessionLogFace`。
  *  `agent` / `session` 留可选是本包对**跨进程边界**的规则（官方 `agent?: Agent` 本就可选，
  *  无 agent 的执行体确实存在；会话是否交得出来只能运行时判），不是替宿主重新裁定必选性。 */
-type GuardExecution = Pick<ToolExecution, "name" | "arguments" | "environment"> & {
+type GuardExecution = Pick<ToolExecution, "name" | "arguments" | "host"> & {
   /** 调用方 agent 链（ToolExecution.agent），会话隔离取证用。
-   *  session 面见 SessionLogFace：真实 session 有 snapshotEvents（quality-gate 同款），
-   *  证据判定（read/grep 过目标文件）靠扫描会话历史得到。 */
+   *  session 面见 SessionLogFace：证据判定（read/grep 过目标文件）靠投影台账单元得到。 */
   readonly agent?: {
     readonly [Key in keyof Pick<OfficialAgent, "session">]?: SessionLogFace;
   };
@@ -430,7 +415,7 @@ interface HostCtx {
    *     （`session/disposed(this: Scoped<Session>, session: Session): void`，installed
    *     `@deepseek-ai/dsh-session/lib/types/index.d.ts`，经 cordis `Events` 的官方增强），
    *     故 `Parameters<Events["session/disposed"]>[0]` = 官方 `Session` 名义类，本包读的那三位
-   *     （`id` / `header` / `snapshotEvents`）由 `SessionLogFace` 承接。
+   *     （`id` / `header` / `seq`）由 `SessionLogFace` 承接。
    *   - `settings/document-updated`：locale 偏好缓存的失效信号（见 localeMessages）。
    *   - `tools/pre-execute`：需确认档（`ask`）。它是**瀑布**事件
    *     （`(this: Scoped<ToolRuntime>, exec: ToolExecution, next: () => Promise<PreToolDecision>)`，
@@ -460,8 +445,8 @@ interface HostCtx {
     ): unknown;
   };
   /** 注入子上下文（用它挂投影单元的注册与读口）。按**可选**收：cordis 只在依赖到位时
-   *  才激活回调，没装 dsh-session-projection 的 profile 上这条路径整体不存在，闸门沿用
-   *  回退扫描——写进 `isDangerGuardHost` 的硬前置等于把闸门下线（同 session-rescue 的规则：
+   *  才激活回调；没装 dsh-session-projection 的 profile 上这条路径整体不存在，事实门取证
+   *  走交互确认——写进 `isDangerGuardHost` 的硬前置等于把闸门下线（同 session-rescue 的规则：
    *  探针只能探"真会直接调的方法"）。child 面按本包用到的那一位投影。 */
   /** 官方可选注入。两枚重载按"具体在前"排：`["fs"]` 那一条的入参形状与通用条的
    *  `{ sessionProjections }` 不互相 assignable，写反了会被通用臂吃掉。回调的返回域跟着官方
@@ -543,34 +528,24 @@ export { noteJudgeCost } from "./lib/judge-stats.ts";
 /**
  * 取证器读取的 session 只读取接口：**官方 `Session` 的成员投影**
  * （`@deepseek-ai/dsh-session` 安装态 `lib/types/index.d.ts`：`get id(): SessionId`、
- * `readonly header: SessionHeader`、
- * `snapshotEvents(fromSeq?: SessionLogOffset, toSeqExclusive?: SessionLogOffset): readonly SessionEvent[]`）。
+ * `readonly header: SessionHeader`、`get seq(): number`）。
  * 不再自己抄字段形状——官方换形状即在此编译不过。
  *
  * `Session` 是名义类（`private log` 等私有字段让它按**名义**比较），故只 `Pick` 三个成员、
  * 不取整类：本插件的替身对象永远满足不了整个类，而 `Pick` 出来的成员形状与官方同源。
- *
- * 三位一律 `Partial`：官方把 `header`/`snapshotEvents` 记成必选成员（它还写明
- * "a minimal header is synthesized … so `session.header` is always present"），但那句承诺
- * 说的是**宿主自己 `new` 出来的 Session**。这里收的是跨进程边界送来的宿主对象——在位与否
- * 只能运行时判（`buildEvalContext` 里读出的 `typeof reader === "function"`、`effectiveCwdOf`
- * 里对 `session.header?.cwd` 的取值）。官方类型描述宿主**承诺**什么，守卫负责宿主**交付**
- * 什么，两者并存。
+ * 三位一律 `Partial`：官方承诺宿主自己 `new` 出来的 Session 三者在位；跨进程边界送来的
+ * 对象只能运行时判（`effectiveCwdOf` 里对 `session.header?.cwd` 的取值）。官方类型描述
+ * 宿主**承诺**什么，守卫负责宿主**交付**什么，两者并存。
  * `SessionHeader.cwd` 官方即 `readonly cwd?: string`（dsh-session 的 `SessionHeader` 声明），
  * 且从 0.2.1-alpha.2 起语义收窄成**创建期**快照（活目录在 `ctx.workingDirectory`，见 `effectiveCwdOf`），
  * 故 `typeof cwdRaw === "string"` 那道守卫在迁移前后都仍然必要（空串另算：长度判定保留）。
  *
- * ⚠ 官方已把 `snapshotEvents` 标为 `@deprecated`（"new calls are prohibited"）：
- * 如今这条读只剩**回退**用途——取证台账的主路径是 `ctx.sessionProjections` 上注册的
- * `danger-guard.toolLedger` 单元（lib/tool-ledger.ts），只有注册表缺席/迟到、台账被窗口
- * 或跳号作废时才走到这里（`ToolGuard` 官方签名同步 ⇒ 异步的 `ctx.sessionQuery` 在这道闸门
- * 上用不了，见那个文件的头部说明）。豁免因此**留在**这里，理由从"迁移另案"换成了它兜的那三件事。
- * 形参是带官方类型品牌的 `SessionLogOffset`（dsh-session 的 `SessionLogOffset` 声明）而**不是** `number`：读日志首必须
- * 经 `brandNumber<SessionLogOffset>(0)` 送出（见文件头列出的 dsh-brand 值导入）。
+ * 事件历史读取统一走 `ctx.sessionProjections` 注册的 `danger-guard.toolLedger` 单元
+ * （lib/tool-ledger.ts）；已弃用的 `Session.snapshotEvents()` 不在本包调用。
  */
-type SessionLogFace = Partial<Pick<Session, "id" | "header" | "snapshotEvents" | "seq">>;
+type SessionLogFace = Partial<Pick<Session, "id" | "header" | "seq">>;
 
-/** 可信台账读口：注册表在位时由 inject 回调装上；缺席 ⇒ 整条判定走回退扫描。 */
+/** 可信台账读口：注册表在位时由 inject 回调装上；缺席或台账不可信 ⇒ 证据不可判定。 */
 type LedgerReader = (session: SessionLogFace) => ToolLedger | undefined;
 /** 词干过短不做匹配（防 a.ts / ab.ts 这类两字母名到处顶包）。 */
 const MIN_STEM = 4;
@@ -1020,11 +995,11 @@ function writeTextOf(toolName: WriteToolName, a: Record<string, unknown>): strin
  */
 /** 检索目标与会话的只读归一化环境（evidenceFor 拆分后各助手共享）。 */
 interface EvalCtx {
-  /** tool/call 台账（投影或全量扫描而来，两者同形状：shared `scanToolEvents` 的产物）。 */
+  /** tool/call 台账（投影水位的当前态，形状与 shared `scanToolEvents` 同源）。 */
   calls: ToolCallRecord[];
   /** tool/result 台账，同上。 */
   results: ResultLedgerRow[];
-  /** 日志长度（= 全量扫描里的 `evs.length` = 官方 `session.seq`）：logSeq 与外部改动基准用它。 */
+  /** 日志长度（= 官方 `session.seq`）：logSeq 与外部改动基准用它。 */
   logSeq: number;
   sessKey: string;
   cwd: string | undefined;
@@ -1130,7 +1105,7 @@ const nonEmptyStr = (value: unknown): string | undefined =>
 function effectiveCwdOf(
   svc: HostCtx,
   session: SessionLogFace | undefined,
-  target?: ToolEnvironmentTarget,
+  target?: ToolHostTarget,
 ): string | undefined {
   // 远端目标：路径归一必须用**那台机器**的 cwd，宿主本地的 workingDirectory / header.cwd
   // 在这里是另一台机器的路径。目标在场即独占判据，不再回退本地读数——回退会把远端相对
@@ -1146,46 +1121,18 @@ function effectiveCwdOf(
 }
 
 /**
- * 回退扫描的全量日志读（只在投影不可用时走到这里）。
- * undefined = 证据不可得（会话没交出来 / 返回的不是数组）⇒ 调用方按 undeterminable 降级。
- */
-function readSessionLog(session: SessionLogFace): readonly SessionEvent[] | undefined {
-  // 官方 `snapshotEvents` 自带 `@deprecated`（dsh-session/lib/types/index.d.ts
-  // "new calls are prohibited"）：把这里钉回官方成员之后，lint 的 typescript/no-deprecated
-  // 才看得见它。如今这条读只剩回退用途（主路径见 lib/tool-ledger.ts），豁免因此留在这里
-  // 并写清它兜的是哪三件事。
-  // oxlint-disable-next-line typescript/no-deprecated -- 回退扫描的全量同步事件读（投影不可用时才走），主路径见 tool-ledger 投影；官方替代 `sessionQuery.observeSession()` 是异步，而本读落在 `ToolGuard` 谓词里（官方签名不收 Promise），改 await 即动判定链
-  const reader = session.snapshotEvents;
-  // 形参带官方类型品牌（`SessionLogOffset`）：0 必须经 `brandNumber<…>(0)` 送出（类型品牌在
-  // type-only 面造不出来，`as` 又被 no-unsafe-type-assertion 禁掉；见文件头列出的 dsh-brand 值导入）。
-  // 且必须以真实 session 为 `this` 调用：snapshotEvents 读 this.log/this.seq，解绑会以本对象
-  // 为 this → TypeError（quality-gate 的 host.ts 在 0.1.6 上有同款实证）。
-  const evs =
-    typeof reader === "function"
-      ? reader.call(session, brandNumber<SessionLogOffset>(0))
-      : undefined;
-  // 官方契约说这里必是 readonly SessionEvent[]，Array.isArray 挡的是**类型外**的输入
-  // （宿主版本漂移/自定义 session 实现送来 null、字符串）：那时按"证据不可得"降级，
-  // 首拒给清单、重试走交互确认，绝不因为"读到了个东西"就当作有证据。
-  return Array.isArray(evs) ? evs : undefined;
-}
-
-/**
- * 取证台账取数（两条读法，同形状）：
- *   - 投影在位且可信 ⇒ 增量折叠的当前态（守卫里 `stateOf` 的同步水位读，零全量扫）；
- *   - 否则 ⇒ 回退扫描（注册表缺席/迟到、台账被窗口或跳号作废、回填形状不符）。
- * undefined = 两条路都拿不到证据 ⇒ 上层按"不可判定"走交互确认。
+ * 取证台账取数：投影在位且可信 ⇒ 增量折叠的当前态（守卫里 `stateOf` 的同步水位读）。
+ * 注册表缺席/迟到、台账被窗口或跳号作废、回填形状不符时 `readLedger` 交回 `undefined`；
+ * 已弃用的同步日志读取不再作为回退，上层按"不可判定"走交互确认。
  */
 function ledgerRows(
   session: SessionLogFace,
   readLedger: LedgerReader | undefined,
 ): { calls: ToolCallRecord[]; results: ResultLedgerRow[]; logSeq: number } | undefined {
   const ledger = readLedger === undefined ? undefined : readLedger(session);
-  if (ledger !== undefined) {
-    return { calls: callsOf(ledger), results: resultsOf(ledger), logSeq: ledger.length };
-  }
-  const evs = readSessionLog(session);
-  return evs === undefined ? undefined : { ...scanToolEvents(evs), logSeq: evs.length };
+  return ledger === undefined
+    ? undefined
+    : { calls: callsOf(ledger), results: resultsOf(ledger), logSeq: ledger.length };
 }
 
 /** 发送位次：只读会话日志长度，取官方 `Session.seq`——不需要事件内容，就不该为此把
@@ -1814,7 +1761,7 @@ function evidenceFor(
     cwd: string | undefined;
     refPolicy: RefSearchPolicy;
     messages: DangerGuardMessages;
-    /** 台账读口（注册表缺席时为 undefined ⇒ 走回退扫描；见 lib/tool-ledger.ts）。 */
+    /** 台账读口（注册表缺席时为 undefined ⇒ 证据不可判定；见 lib/tool-ledger.ts）。 */
     ledger: LedgerReader | undefined;
   },
 ): FactEvidenceInput {
@@ -2022,7 +1969,7 @@ interface GuardRuntime {
    *  三处必须吃同一枚值，否则 read 时记的基线与编辑时算的键会错开。 */
   cwd: string | undefined;
   /** 投影台账读口的装箱：`ctx.sessionProjections` 到位时由 inject 回调装上，
-   *  缺席/迟到 ⇒ undefined ⇒ 每次判定走回退扫描（迁移前行为）。装箱而不是直接字段：
+   *  缺席/迟到 ⇒ undefined ⇒ 证据不可判定。装箱而不是直接字段：
    *  rt 每次 guard 调用现构造（cfg/messages 都要现读），读口只在 apply 期装一次。 */
   ledger: { value: LedgerReader | undefined };
   /** 检索工具名的在位探测（apply 期由 `toolPresentOf(svc.tools)` 造一次，随 rt 每趟带上）。 */
@@ -2537,7 +2484,7 @@ function preflightRequestFactory(wiring: PreflightWiring): PreflightRequestOf {
           session,
           cfg: settingsConfig(svc),
           messages: messages(),
-          cwd: effectiveCwdOf(svc, session, exec.environment),
+          cwd: effectiveCwdOf(svc, session, exec.host),
           ledger: ledgerBox.value,
           present,
           fs,
@@ -2654,7 +2601,7 @@ function readObservationSettler(svc: HostCtx): SettleReadObservation {
     }
     // cwd 与 guard 时点那次（recordReadObservation）**必须同源**：两处各自现取时，中间夹
     // 一次 `cd` 就会把提交写到另一个键上，暂存永远配不上（见 effectiveCwdOf 的注释）。
-    const cwd = effectiveCwdOf(svc, session, exec.environment);
+    const cwd = effectiveCwdOf(svc, session, exec.host);
     for (const target of targets) {
       settleReadOf(session, target, cwd, isError, blocked);
     }
@@ -2675,7 +2622,7 @@ interface GuardWiring {
  *  于是"拦了这条"与"报的是哪个会话/目录"不可能对不上。 */
 const reportContextOf = (wiring: GuardWiring, exec: GuardExecution): ReportContext => ({
   get: (name) => wiring.svc.get?.(name),
-  cwd: effectiveCwdOf(wiring.svc, exec.agent?.session, exec.environment),
+  cwd: effectiveCwdOf(wiring.svc, exec.agent?.session, exec.host),
   sessionId: exec.agent?.session?.id,
 });
 
@@ -2835,7 +2782,7 @@ function confirmFactory(
     // 档位事实每趟现读（用户随时能换预设）：`confirm` 只在这些档位上被问到，
     // 而"这一档还能不能问"由 `lib/mode-policy.ts` 的 `askable` 位决定。
     const facts = policyFactsOf(svc, exec.agent?.session, false);
-    const cwd = effectiveCwdOf(svc, exec.agent?.session, exec.environment);
+    const cwd = effectiveCwdOf(svc, exec.agent?.session, exec.host);
     // 覆盖后的 `rmrf` 可能从 `deny` 降成 `allow`；扫描与过滤必须吃**同一份**实际处置，
     // 否则这里会选出一枚 `deny` 键而不问，guard 随后又把它放行，后段没人看。guard 里
     // 用的也是同一个工厂、同一组宿主服务与同一条 `effectiveCwdOf` 规则，所以两处结论一致。
@@ -2844,7 +2791,7 @@ function confirmFactory(
       cwd,
       facts,
       // 远端目标不在这台机器的沙箱里：本地 sandbox 档位不得给 rmrf 让路。
-      exec.environment === undefined && sandboxAppliesTo(exec.name, args, facts.mode),
+      exec.host === undefined && sandboxAppliesTo(exec.name, args, facts.mode),
     );
     // 与 guard 同一条调用面归一：terminal_send 的 text 折成 command、MCP shell 的 command
     // 折成 bash/pwsh 调用面、方言按工具身份/平台给。
@@ -3179,7 +3126,7 @@ export function apply(ctx: Context): void {
 
   // 谓词入参显式标注成本包的读取投影 `GuardExecution`（= 官方 ToolExecution 的 name/arguments
   // + SessionLogFace 会话类型）：官方 `ToolGuard` 交出的是 `Readonly<ToolExecution>`，而
-  // `SessionLogFace` 那三位（header / snapshotEvents / id）在官方是**必选**成员——它们说的是
+  // `SessionLogFace` 那三位（header / id / seq）在官方是**必选**成员——它们说的是
   // 宿主 `new` 出来的 Session，跨进程边界送来的会话只能运行时判（见 buildEvalContext 的
   // typeof / Array.isArray 守卫）。不标注就等于让官方名义类一路渗到取证链里，那三道守卫会
   // 当场变成编译器眼里的死代码，而它们挡的是真实输入。标注错了也不会静默：把这支谓词的入参
@@ -3195,7 +3142,7 @@ export function apply(ctx: Context): void {
       // 工作目录每趟调用取一次（服务读数本身是同步的，见 effectiveCwdOf 的注释）：
       // 宿主 `cd` / `working_directory` 之后这里就跟到新的目录，相对目标的归一化才不会
       // 停在会话创建时那一级。
-      cwd: effectiveCwdOf(svc, exec.agent?.session, exec.environment),
+      cwd: effectiveCwdOf(svc, exec.agent?.session, exec.host),
       ledger: ledgerBox,
       present,
     };
@@ -3233,7 +3180,7 @@ export function apply(ctx: Context): void {
         exec.agent?.session,
         rt.cwd,
         facts,
-        exec.environment === undefined && sandboxAppliesTo(name, args, facts.mode),
+        exec.host === undefined && sandboxAppliesTo(name, args, facts.mode),
       );
       // 命令行工具的调用面归一（terminal_send 的 text → command + 终端后端默认 shell 的方言）：
       // bash 闸与需确认档共用这一份，否则「guard 拦得住、审批看不见」会在新工具名上重演。

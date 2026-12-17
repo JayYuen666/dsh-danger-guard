@@ -33,9 +33,14 @@ import type { RefSearchPolicy } from "../lib/ref-search-policy.ts";
 import { call as fxCall, result as fxResult } from "./fixtures/events.ts";
 // 事件类型与生产代码（host.ts）同源：官方判别联合由 shared 具名 re-export。
 import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/tool";
+import { mockProjectionsRegistry } from "./mock-projection.ts";
 
 // ── 轻量宿主替身（同 test/host-tier-settings.test.ts 契约）────────────────────
 interface MockCtx {
+  inject: (
+    deps: readonly string[],
+    activate: (child: Record<string, unknown>) => unknown,
+  ) => unknown;
   tools: {
     guard: (fn: (exec: Record<string, unknown>) => string | undefined) => () => void;
     /** Native 根枚举直接暴露的工具；PTC 根只暴露 run_code。 */
@@ -58,6 +63,11 @@ interface MockCtx {
 function createMockCtx(): MockCtx {
   const ctx: MockCtx = {
     guardInstalled: null,
+    inject(deps, activate) {
+      if (deps.includes("sessionProjections")) {
+        activate({ sessionProjections: mockProjectionsRegistry() });
+      }
+    },
     effects: [],
     // 内置默认底座（名单默认值 = lib/ref-search-policy.ts 唯一来源常量），用例再逐项覆写名单。
     value: { ...BUILTIN_BASE },
@@ -136,7 +146,7 @@ const fire = (
   ctx.guardInstalled!.fn({
     name: "edit",
     arguments: { file_path: file, ...args },
-    agent: { session: { id: sessionId, header: { cwd: root }, snapshotEvents: () => log } },
+    agent: { session: { id: sessionId, header: { cwd: root }, events: () => log } },
   });
 
 /** 事件构造器：callId 串联 tool/call → tool/result（缺 result 不算证据）。
