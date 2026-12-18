@@ -40,6 +40,7 @@ import { brandString } from "@deepseek-ai/dsh-brand";
 //（真后端那份由 test/host-integration.test.ts / test/agent-loop-e2e.test.ts 覆盖）。
 import type { PreflightFs } from "../lib/preflight-scan.ts";
 import { localFsFace } from "./fixtures/local-fs-face.ts";
+import { mockProjectionsRegistry } from "./mock-projection.ts";
 // ── 文案标记：一律从消息表唯一来源取，不在用例里重抄文案 ─────────────────────────
 /** 模板的首段（到第一个空格）：`[引用探查] …` → `[引用探查]`。文案改版只会让用例红。 */
 const markOf = (template: string): string => template.slice(0, template.indexOf(" "));
@@ -133,6 +134,9 @@ function createMockCtx(): MockCtx {
       if (deps.includes("fs") && ctx.fsFace !== undefined) {
         activate({ fs: ctx.fsFace });
       }
+      if (deps.includes("sessionProjections")) {
+        activate({ sessionProjections: mockProjectionsRegistry() });
+      }
     },
     preExecute: null,
     postExecute: null,
@@ -186,12 +190,12 @@ const apply = (ctx: MockCtx): void => {
   plugin.apply(ctx as never);
 };
 
-/** 假会话：`snapshotEvents` 可以**不给**（那是"证据不可判定"那条路）。 */
+/** 假会话：`events` 可以**不给**（那是"证据不可判定"那条路）。 */
 const fakeSession = (
   id: string,
   log?: readonly SessionEvent[],
-): { id: string; snapshotEvents?: () => readonly SessionEvent[] } =>
-  log === undefined ? { id } : { id, snapshotEvents: () => log };
+): { id: string; events?: () => readonly SessionEvent[] } =>
+  log === undefined ? { id } : { id, events: () => log };
 
 /** 假 agent：预检只用 `session` 这一位（旧形态的 `inject` 已撤，理由写在 host.ts 那一段）。
  *  官方 `Agent` 面就是 `{ readonly id: SessionId }`（@deepseek-ai/dsh-agent 的 types.d.ts），
@@ -397,7 +401,7 @@ describe("host 预检（Phase 2）：A 面随读取附引用面", () => {
       const session = {
         id: "s-seq",
         seq: 9,
-        snapshotEvents: (): readonly SessionEvent[] => {
+        events: (): readonly SessionEvent[] => {
           snapshots += 1;
           return [];
         },
@@ -740,10 +744,10 @@ describe("预检接线：结算与请求装配各自抛错时只记一条告警"
     const ctx = createMockCtx();
     apply(ctx);
     const badSession = {
-      id: "s-attach-throws",
-      snapshotEvents: (): never => {
+      get id(): string {
         throw new Error("会话读取炸");
       },
+      events: (): readonly SessionEvent[] => [],
     };
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {
       /* 静默 */

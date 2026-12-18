@@ -339,6 +339,18 @@ function settingsStub(describe: SettingsStub["describe"]): SettingsStub {
   };
 }
 
+/** 会话事件流的测试侧记录：经官方 `session/event` 事件流累积，不读已弃用的同步历史读取口。 */
+const recordedEvents = new WeakMap<object, SessionEvent[]>();
+
+function recordSessionEvent(session: object, event: SessionEvent): void {
+  const bucket = recordedEvents.get(session);
+  if (bucket === undefined) {
+    recordedEvents.set(session, [event]);
+    return;
+  }
+  bucket.push(event);
+}
+
 /** locale 条目的命名空间：名字从 shared 的常量取（本包读的正是这一位），类型品牌按官方构造口给。 */
 const LOCALE_NS = brandString<SettingsNamespace>(LOCALE_SETTINGS_NAMESPACE);
 
@@ -426,6 +438,7 @@ export async function bootSpine(
     apply: guardPlugin.apply,
   });
   const harness = await mountAgentLoopTestHarness(ctx);
+  ctx.on("session/event", recordSessionEvent);
   spineCount += 1;
   return {
     ctx,
@@ -630,13 +643,9 @@ export function visibleAt(model: ScriptedModel, requestIndex: number): VisibleMe
   }));
 }
 
-/** 会话事件流的**唯一**读取点。官方把 `snapshotEvents` 标了 deprecated（新的同步事件读取被
- *  明令禁止，见 dsh 那条 deprecate-synchronous-session-event-reads note），而本包的取证判定
- *  读的正是这一位（host.ts 的 `SessionLogFace`）——这些用例要断言的也是"落到这一位上的有没有"。
- *  所以整仓只在这里调它、只关一次告警，而不是每条用例各关一遍。 */
+/** 会话事件流的**唯一**读取点：读上面按 `session/event` 累积的事件数组。 */
 function eventsOf(agent: Agent): readonly SessionEvent[] {
-  // oxlint-disable-next-line typescript/no-deprecated -- 被测代码就是这一位，读取点单点化
-  return agent.session.snapshotEvents();
+  return recordedEvents.get(agent.session) ?? [];
 }
 
 /** 会话里的事件总条数（集成层用它钉"直接 dispatch 不落会话日志"这条边界）。 */

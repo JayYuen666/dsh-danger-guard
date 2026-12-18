@@ -1,3 +1,28 @@
+## 0.1.27
+
+### 退役
+
+本包已并入 [`@jayyuen66/dsh-sentinel`](https://www.npmjs.com/package/@jayyuen66/dsh-sentinel)，成为它的守卫段。
+新装请直接装 sentinel；已装本包的机器按 README 横幅里那三步换过去。
+
+### rc.3 宿主适配
+
+本版同时跟随 dsh `0.3.0-rc.3` 宿主线，并把 shared 下限经根 catalog 抬到 `^0.3.6`。
+
+### Changed
+
+- **宿主契约整组抬到 0.3.0-rc.3。** `engines.dsh` 与各 `@deepseek-ai/dsh-*` peer 窗口改为 `^0.3.0-rc.3`，开发钉版同步 `0.3.0-rc.3`；cordis / schemastery 随宿主族到 `4.2.1` / `3.20.1`，`fast-check` 到 `5.0.0`。两份 README 的徽章、宿主窗口与 shared 下限改为 `^0.3.6`。
+- **执行目标字段改到 `exec.host`。** `GuardExecution` 投影改取官方 `ToolHostTarget`（`ToolExecution.host`）；preflight、report、confirm、guard 与 read-settler 统一传 `exec.host`。
+- **证据台账只走投影 handle，不再回退 `snapshotEvents`。** `lib/projection-reader.ts` 只接受 `sessionProjections.register` 返回的 handle（`stateOf(session)` + `dispose()`），不再兼容旧 disposer 与注册表级 `stateOf(session, key)`；注册失败或台账不可信时按证据不可判定交交互确认，已弃用的同步全量日志读取与 `@deepseek-ai/dsh-brand` 的 `brandNumber` 值导入一并移除。
+- **开发依赖补 `@deepseek-ai/dsh-working-directory-context`。** 供 `dsh-agent-loop-testkit` 使用；`pnpm-workspace.yaml` 的 override 与锁文件同步。
+- **CI tarball 探针改用 `probe-install.mjs`。** 新增由伞根投影的 `probe-install.mjs`；CI 在一次性目录写 `.probe-install-ok` 后以 `npm ci` 按锁文件 integrity 安装 tarball，`tsconfig.build-scripts.json` 收入该文件。
+- **配置接上 shared。** `oxfmt.config.ts` 改用 shared 的 `definePackageOxfmtConfig()`；`vitest.config.ts` 的覆盖率判据注释改为由 gates coverage 门判定。
+- **README / locale 同步。** 两份 README 顶部加并入 sentinel 横幅，中英文 locale 描述补一句「已并入 @jayyuen66/dsh-sentinel 的守卫段」。
+
+#### Tests
+
+- 新增 `test/mock-projection.ts`，把夹具会话的事件读法折成官方投影 handle 协议；投影、preflight、tier 与宿主契约测试同步到 handle-only 协议与 `exec.host`。
+
 ## 0.1.26
 
 ### alpha.4 宿主适配

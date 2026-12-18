@@ -12,7 +12,7 @@
   <a href="https://github.com/JayYuen666/dsh-danger-guard/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/JayYuen666/dsh-danger-guard/ci.yml?branch=main&style=flat-square&label=ci" alt="ci" /></a>
   <img src="https://img.shields.io/badge/license-MIT-4c1?style=flat-square" alt="MIT" />
   <img src="https://img.shields.io/badge/node-%3E%3D24.22.3-4c1?style=flat-square&logo=nodedotjs&logoColor=white" alt="node" />
-  <img src="https://img.shields.io/badge/dsh-%5E0.2.3--alpha.4-658EFF?style=flat-square" alt="dsh" />
+  <img src="https://img.shields.io/badge/dsh-%5E0.3.0--rc.3-658EFF?style=flat-square" alt="dsh" />
   <a href="https://github.com/deepseek-ai/deepseek-harness"><img src="https://img.shields.io/badge/powered_by_dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white" alt="powered by dsh" /></a>
 </p>
 
@@ -28,6 +28,11 @@
 </p>
 
 **一个 [dsh](https://github.com/deepseek-ai/deepseek-harness) 的前置守卫：危险 shell 命令与凭据路径编辑在下发之前就被物理拒绝，而模型拿到的是理由加一条真能走通的出路。**
+
+> [!IMPORTANT]
+> 本包已并入 [`@jayyuen66/dsh-sentinel`](https://www.npmjs.com/package/@jayyuen66/dsh-sentinel)，成为它的守卫段。新装请直接装 sentinel；本包仍然装得上，但不再接收功能改动。
+>
+> 换过去的顺序：装 sentinel → 从 profile 里移除本包 → 重启 dsh。
 
 ## <img src="https://api.iconify.design/lucide/shield.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> 它做什么
 
@@ -52,12 +57,12 @@ dsh plugin --profile web add @jayyuen66/dsh-danger-guard
 
 卸载：`dsh plugin --profile web remove @jayyuen66/dsh-danger-guard`。
 
-- **要求 Node.js `>=24.22.3`，宿主 `dsh` 满足 `^0.2.3-alpha.4`。** 范围由 `engines.dsh` 单独决定；窗口内的预发布也算（`0.2.4-rc.1` 满足；`0.3.0` 不满足）。被拒的宿主需要 `dsh plugin --profile <p> allow-version <pkg>@<ver> --dsh-version <exact> --accept-risk`。支持窗口是滚动的：本包在发布时把窗口内的每个已发布宿主版本逐版取证，窗口滚动后重新取证，不把这一句里的版本号当长期承诺。
+- **要求 Node.js `>=24.22.3`，宿主 `dsh` 满足 `^0.3.0-rc.3`。** 范围由 `engines.dsh` 单独决定；窗口内的预发布也算（`0.3.0` 满足；`0.4.0-rc.1` 不满足）。被拒的宿主需要 `dsh plugin --profile <p> allow-version <pkg>@<ver> --dsh-version <exact> --accept-risk`。支持窗口是滚动的：本包在发布时把窗口内的每个已发布宿主版本逐版取证，窗口滚动后重新取证，不把这一句里的版本号当长期承诺。
 - **包形态：** 按值导入的宿主包经 peer 保持外部化；产物刻意压缩；不随包发 TypeScript 声明，因为宿主按包名载入 `host.js`、`settings.js` 与 `client.js`；`locale/` 与 `docs/` 随包发出，供插件页使用。
 
 ### shared 的版本下限
 
-本包声明 `^0.3.4`。如果 profile 用 pnpm `overrides` 把它钉得更低，卡片会装到一份缺少运行期所导入名字的产物：宿主报 `N entries did not activate` 与 `does not provide an export named ...`。本版起的客户端样式表（`meta.stylesheets`）与保存回路的 `useInvalidFields.clear({ guard })` 需要 `0.3.4` 或更晚，`scripts/gates.mjs` 用的 `./tool/gates` 也不在 `0.3.3` 里；`^0.3.1` / `^0.3.2` 的范围只为兼容旧插件。把钉版保持在本包声明的范围或之上；profile 的 `overrides` 仍然压得过它。
+本包声明 `^0.3.6`。如果 profile 用 pnpm `overrides` 把它钉得更低，卡片会装到一份缺少运行期所导入名字的产物：宿主报 `N entries did not activate` 与 `does not provide an export named ...`。本版起的客户端样式表（`meta.stylesheets`）与保存回路的 `useInvalidFields.clear({ guard })` 需要 `0.3.4` 或更晚，`scripts/gates.mjs` 用的 `./tool/gates` 也不在 `0.3.3` 里；`^0.3.1` / `^0.3.2` 的范围只为兼容旧插件。把钉版保持在本包声明的范围或之上；profile 的 `overrides` 仍然压得过它。
 
 ## <img src="https://api.iconify.design/lucide/circle-check.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> 确认它真的在工作
 

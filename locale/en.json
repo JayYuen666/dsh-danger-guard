@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Danger guard",
-    "description": "Blocks destructive commands before they run and requires reading and reference search before the first edit of a file.",
+    "description": "Blocks destructive commands before they run and requires reading and reference search before the first edit of a file. Merged into @jayyuen66/dsh-sentinel as its guard segment.",
     "detail": "docs/DETAIL.md"
   }
 }

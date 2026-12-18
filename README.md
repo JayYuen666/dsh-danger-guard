@@ -12,7 +12,7 @@
   <a href="https://github.com/JayYuen666/dsh-danger-guard/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/JayYuen666/dsh-danger-guard/ci.yml?branch=main&style=flat-square&label=ci" alt="ci" /></a>
   <img src="https://img.shields.io/badge/license-MIT-4c1?style=flat-square" alt="MIT" />
   <img src="https://img.shields.io/badge/node-%3E%3D24.22.3-4c1?style=flat-square&logo=nodedotjs&logoColor=white" alt="node" />
-  <img src="https://img.shields.io/badge/dsh-%5E0.2.3--alpha.4-658EFF?style=flat-square" alt="dsh" />
+  <img src="https://img.shields.io/badge/dsh-%5E0.3.0--rc.3-658EFF?style=flat-square" alt="dsh" />
   <a href="https://github.com/deepseek-ai/deepseek-harness"><img src="https://img.shields.io/badge/powered_by_dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white" alt="powered by dsh" /></a>
 </p>
 
@@ -28,6 +28,11 @@
 </p>
 
 **A pre-execution guard for [dsh](https://github.com/deepseek-ai/deepseek-harness): dangerous shell commands and credential edits are physically refused before dispatch, and the model is handed the reason plus a working way out.**
+
+> [!IMPORTANT]
+> This package has been merged into [`@jayyuen66/dsh-sentinel`](https://www.npmjs.com/package/@jayyuen66/dsh-sentinel) as its guard segment. New installs should take sentinel directly; this package stays installable but receives no further feature work.
+>
+> To switch over: install sentinel, remove this package from the profile, then restart dsh.
 
 ## <img src="https://api.iconify.design/lucide/shield.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> What it does
 
@@ -52,12 +57,12 @@ dsh plugin --profile web add @jayyuen66/dsh-danger-guard
 
 Remove with `dsh plugin --profile web remove @jayyuen66/dsh-danger-guard`.
 
-- **Requires Node.js `>=24.22.3` and host `dsh` `^0.2.3-alpha.4`.** The range is read from `engines.dsh`; prereleases inside the window count (`0.2.4-rc.1` satisfies; `0.3.0` does not). A refused host needs `dsh plugin --profile <p> allow-version <pkg>@<ver> --dsh-version <exact> --accept-risk`. The support window rolls: this package is verified against every released host version inside the window at publish time and re-verified once the window moves, so the version number in this bullet is not a standing promise.
+- **Requires Node.js `>=24.22.3` and host `dsh` `^0.3.0-rc.3`.** The range is read from `engines.dsh`; prereleases inside the window count (`0.3.0` satisfies; `0.4.0-rc.1` does not). A refused host needs `dsh plugin --profile <p> allow-version <pkg>@<ver> --dsh-version <exact> --accept-risk`. The support window rolls: this package is verified against every released host version inside the window at publish time and re-verified once the window moves, so the version number in this bullet is not a standing promise.
 - **Package shape:** host packages imported for value stay externalized through peers; artifacts are minified on purpose; no TypeScript declarations ship, because the host loads `host.js`, `settings.js` and `client.js` by package name; `locale/` and `docs/` ship for the plugin page.
 
 ### Shared version floor
 
-This package declares `^0.3.4`. A lower `overrides` pin installs a copy without the names imported at runtime: the host reports `N entries did not activate` together with `does not provide an export named ...`. The client stylesheets (`meta.stylesheets`) and the save-path `useInvalidFields.clear({ guard })` need `0.3.4` or later, and `./tool/gates` used by `scripts/gates.mjs` is not in `0.3.3`; the `^0.3.1` / `^0.3.2` ranges only keep older plugins compatible. Keep the pin at or above the declared range; a profile `overrides` pin still applies on top.
+This package declares `^0.3.6`. A lower `overrides` pin installs a copy without the names imported at runtime: the host reports `N entries did not activate` together with `does not provide an export named ...`. The client stylesheets (`meta.stylesheets`) and the save-path `useInvalidFields.clear({ guard })` need `0.3.4` or later, and `./tool/gates` used by `scripts/gates.mjs` is not in `0.3.3`; the `^0.3.1` / `^0.3.2` ranges only keep older plugins compatible. Keep the pin at or above the declared range; a profile `overrides` pin still applies on top.
 
 ## <img src="https://api.iconify.design/lucide/circle-check.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Verify it is live
 

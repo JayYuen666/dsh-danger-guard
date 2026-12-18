@@ -1,14 +1,13 @@
 /**
- * 投影读路径（danger-guard 侧）：取证台账的主取数从「每次被守的写调用都全量倒扫会话
- * 日志」换成 `ctx.sessionProjections` 上注册单元的同步水位读（lib/tool-ledger.ts）。
+ * 投影读路径（danger-guard 侧）：取证台账只从 `ctx.sessionProjections` 上注册单元的同步
+ * 水位读取得（lib/tool-ledger.ts）；已弃用的同步日志读取不再作为回退。
  *
- * 本块钉四件事：
- *   ① 注册表缺席（没装 dsh-session-projection 的 profile）⇒ 从不注册、判定走回退扫描
- *      ——本文件之外那批 host 用例正是那条路径的既有断言；
- *   ② 注册表在位 ⇒ 判定只读投影，**一次 `snapshotEvents` 都不发生**；
- *   ③ 同一份日志在两条读法下结论**逐字相同**（放行与必拒两侧都比）；
- *   ④ 投影交出不可采信的状态（key 未落地 / 坏形状 / 台账被窗口或跳号作废）⇒ 确实回退扫描，
- *      结论仍与迁移前相同，而不是拿半份台账当证据。
+ * 本块钉三件事：
+ *   ① 注册表缺席（没装 dsh-session-projection 的 profile）⇒ 从不注册、取证不可判定，
+ *      不读取任何会话事件；
+ *   ② 注册表在位 ⇒ 判定只读投影，一次会话事件读取都不发生；
+ *   ③ 投影交出不可采信的状态（key 未落地 / 坏形状 / 台账被窗口或跳号作废）⇒ 证据不可判定，
+ *      按交互确认降级，而不是拿半份台账当证据或翻历史日志。
  */
 
 import { describe, it } from "vitest";
@@ -17,7 +16,8 @@ import path from "node:path";
 import plugin, { BUILTIN_BASE } from "../host.ts";
 import type { Config } from "../host.ts";
 import { SETTINGS_READER } from "../lib/settings-schema.ts";
-import { asLedger, LEDGER_KEY, toolLedgerProjection } from "../lib/tool-ledger.ts";
+import { MESSAGES } from "../lib/messages.ts";
+import { asLedger, toolLedgerProjection } from "../lib/tool-ledger.ts";
 import { mountLedgerReader } from "../lib/projection-reader.ts";
 import type { LedgerReadFace, ProjectionsRegistry } from "../lib/projection-reader.ts";
 // 替身台账：沿单元自己的 init/apply 折（test/ledger-fold.ts），与官方 drive 同一条路。
@@ -29,18 +29,15 @@ import { call as fxCall, result as fxResult } from "./fixtures/events.ts";
 const FIXTURE_CWD = path.resolve(path.parse(process.cwd()).root, "w", "proj");
 
 /** `ctx.sessionProjections` 替身：register 收下单元；stateOf 按用例交给它的 fold 现算。
- *  fold 由用例显式给出（而不是自己去读 session），"投影路径从不碰 snapshotEvents"才是可断言的。 */
+ *  fold 由用例显式给出（而不是自己去读 session），"投影路径从不碰 events"才是可断言的。 */
 interface MockProjections {
   registered: unknown[];
-  reads: { session: unknown; key: string }[];
-  /** 新版协议下 `handle.stateOf` 收到的会话类型。 */
+  /** `handle.stateOf` 收到的会话。 */
   handleReads: unknown[];
   /** 这一次注册被释放的次数（卸载判据）。 */
   released: number;
   fold: { value: ((session: unknown) => unknown) | undefined };
-  /** 注册协议的替身：legacy = 同步交回 disposer；handle = 等待后交回 handle。 */
-  protocol: { value: "legacy" | "handle" };
-  /** 注册结果：reject = 异步拒绝（新版宿主才可能发生的那一档）。 */
+  /** 注册结果：reject = 异步拒绝（宿主才可能发生的那一档）。 */
   outcome: { value: "ok" | "reject" };
 }
 
@@ -65,7 +62,6 @@ interface MockCtx {
 function createMockCtx(
   options: {
     provideProjections?: boolean;
-    protocol?: "legacy" | "handle";
     outcome?: "ok" | "reject";
     /** 直接指定 register 交回什么（用来喂"第三种形状"）。 */
     rawResult?: unknown;
@@ -73,11 +69,9 @@ function createMockCtx(
 ): MockCtx {
   const projections: MockProjections = {
     registered: [],
-    reads: [],
     handleReads: [],
     released: 0,
     fold: { value: undefined },
-    protocol: { value: options.protocol ?? "legacy" },
     outcome: { value: options.outcome ?? "ok" },
   };
   const registry = {
@@ -89,25 +83,15 @@ function createMockCtx(
       if (Object.hasOwn(options, "rawResult")) {
         return options.rawResult;
       }
-      if (projections.protocol.value === "handle") {
-        return Promise.resolve({
-          stateOf: (session: unknown): unknown => {
-            projections.handleReads.push(session);
-            return projections.fold.value?.(session);
-          },
-          dispose: (): void => {
-            projections.released += 1;
-          },
-        });
-      }
-      return (): void => {
-        projections.registered.length = 0;
-        projections.released += 1;
-      };
-    },
-    stateOf(session: unknown, key: string): unknown {
-      projections.reads.push({ session, key });
-      return projections.fold.value?.(session);
+      return Promise.resolve({
+        stateOf: (session: unknown): unknown => {
+          projections.handleReads.push(session);
+          return projections.fold.value?.(session);
+        },
+        dispose: (): void => {
+          projections.released += 1;
+        },
+      });
     },
   };
   const ctx: MockCtx = {
@@ -169,7 +153,7 @@ const settle = (): Promise<undefined> => {
   return promise;
 };
 
-/** 一次被守的 edit 调用：session 的 snapshotEvents 带计数，用来钉"有没有走回退扫描"。 */
+/** 一次被守的 edit 调用：session 的 events 带计数，用来钉"有没有走回退扫描"。 */
 function guardExec(id: string, log: readonly SessionEvent[], scans: { value: number }): unknown {
   return {
     name: "edit",
@@ -178,7 +162,7 @@ function guardExec(id: string, log: readonly SessionEvent[], scans: { value: num
       session: {
         id,
         header: { cwd: FIXTURE_CWD },
-        snapshotEvents: () => {
+        events: () => {
           scans.value += 1;
           return log;
         },
@@ -209,7 +193,25 @@ function denyOf(ctx: MockCtx, exec: unknown): string | undefined {
   return fn(exec as never);
 }
 
-describe("w5 投影注册与回退", () => {
+const INDETERMINATE = MESSAGES.zh.indeterminate;
+const NO_FIXTURE_SCAN = "投影主路径不触碰夹具读法";
+const HANDLE_READ = "读数走 handle.stateOf";
+
+/** 不可判定态的首拒给行动清单，重试同一目标才转交互确认；两次都不得读取已弃用的会话事件。 */
+function retryIndeterminateOf(
+  ctx: MockCtx,
+  makeExec: () => unknown,
+  scans: { value: number },
+): string {
+  const first = denyOf(ctx, makeExec());
+  assert.ok(typeof first === "string" && first !== INDETERMINATE, "首拒先给行动清单");
+  const second = denyOf(ctx, makeExec());
+  assert.equal(second, INDETERMINATE, "重试后转交互式确认");
+  assert.equal(scans.value, 0, "已弃用的会话事件读取一次都不发生");
+  return second;
+}
+
+describe("w5 投影注册与降级", () => {
   it("注册表在位 → 注册本包单元（同一个对象引用）", () => {
     const ctx = createMockCtx();
     applyPlugin(ctx);
@@ -217,59 +219,40 @@ describe("w5 投影注册与回退", () => {
     assert.equal(ctx.projections.registered[0], toolLedgerProjection, "注册的必须是那个单元本身");
   });
 
-  it("注册表缺席 → 从不注册，判定沿用回退扫描", () => {
+  it("注册表缺席 → 从不注册，取证不可判定且不读取会话事件夹具", () => {
     const ctx = createMockCtx({ provideProjections: false });
     applyPlugin(ctx);
     assert.deepEqual(ctx.projections.registered, []);
     const scans = { value: 0 };
-    const first = denyOf(ctx, guardExec("s1", evidenceLog(), scans));
-    assert.ok(scans.value > 0, "没有投影就没有水位读，只能全量扫");
-    assert.equal(ctx.projections.reads.length, 0, "读口从未装上 ⇒ 从不走 stateOf");
-    // 判定形态只有两种：字符串 = 拒绝理由，undefined = 放行。这串证据是齐备的（read 目标 +
-    // 项目级 grep），回退读法下必须放行——旧写法是 `typeof first === "string" || first === undefined`
-    // 的永远成立式（类型上也 exhaustive，`no-unnecessary-condition` 报的就是它），等于什么都没钉。
-    assert.equal(first, undefined, "注册表缺席时取证齐备照样放行（回退扫描的结论）");
+    retryIndeterminateOf(ctx, () => guardExec("s1", evidenceLog(), scans), scans);
+    assert.equal(ctx.projections.handleReads.length, 0, "读口从未装上 ⇒ 从不走 handle.stateOf");
   });
 });
 
-describe("w5 投影 ≡ 回退扫描（同一份日志两条读法）", () => {
-  it("取证齐备：两条读法结论逐字相同，且投影路径不读 snapshotEvents", async () => {
+describe("w5 投影路径（唯一事件台账来源）", () => {
+  it("取证齐备：放行且一次都不读会话事件夹具", async () => {
     const log = evidenceLog();
-    const scanCtx = createMockCtx({ provideProjections: false });
-    applyPlugin(scanCtx);
-    const baselineScans = { value: 0 };
-    const scanned = denyOf(scanCtx, guardExec("s-scan", log, baselineScans));
-    assert.ok(baselineScans.value > 0, "基线侧确实走了扫描：否则两条读法相等是空洞的");
-
-    const projCtx = createMockCtx();
-    applyPlugin(projCtx);
-    projCtx.projections.fold.value = foldOf(log);
+    const ctx = createMockCtx();
+    applyPlugin(ctx);
+    ctx.projections.fold.value = foldOf(log);
     await settle();
     const scans = { value: 0 };
-    const projected = denyOf(projCtx, guardExec("s-proj", log, scans));
-
-    assert.equal(projected, scanned, "放行/拒绝与拒绝理由必须逐字一致");
-    assert.equal(scans.value, 0, "主路径一次都不读弃用面");
-    assert.deepEqual(projCtx.projections.reads.at(-1)?.key, LEDGER_KEY);
+    const projected = denyOf(ctx, guardExec("s-proj", log, scans));
+    assert.equal(projected, undefined, "可信台账齐备 ⇒ 放行");
+    assert.equal(scans.value, 0, NO_FIXTURE_SCAN);
+    assert.equal(ctx.projections.handleReads.length, 1, HANDLE_READ);
   });
 
-  it("零证据：两条读法同样拒（缺项清单也逐字相同）", async () => {
+  it("零证据：可信空台账拒（缺项清单），且不读会话事件夹具", async () => {
     const log: SessionEvent[] = [];
-    const scanCtx = createMockCtx({ provideProjections: false });
-    applyPlugin(scanCtx);
-    const baselineScans = { value: 0 };
-    const scanned = denyOf(scanCtx, guardExec("s-scan", log, baselineScans));
-    assert.ok(baselineScans.value > 0, "基线侧确实走了扫描：否则两条读法相等是空洞的");
-
-    const projCtx = createMockCtx();
-    applyPlugin(projCtx);
-    projCtx.projections.fold.value = foldOf(log);
+    const ctx = createMockCtx();
+    applyPlugin(ctx);
+    ctx.projections.fold.value = foldOf(log);
     await settle();
     const scans = { value: 0 };
-    const projected = denyOf(projCtx, guardExec("s-proj", log, scans));
-
+    const projected = denyOf(ctx, guardExec("s-zero", log, scans));
     assert.ok(typeof projected === "string", "零证据必拒");
-    assert.equal(projected, scanned);
+    assert.notEqual(projected, INDETERMINATE, "可信空台账不是不可判定");
     assert.equal(scans.value, 0);
   });
 
@@ -281,57 +264,37 @@ describe("w5 投影 ≡ 回退扫描（同一份日志两条读法）", () => {
     await settle();
     const exec = guardExec("s-key", log, { value: 0 }) as { agent: { session: unknown } };
     denyOf(ctx, exec);
-    assert.equal(ctx.projections.reads.at(-1)?.session, exec.agent.session);
+    assert.equal(ctx.projections.handleReads.at(-1), exec.agent.session);
   });
 });
 
-/** 回退侧的共同断言：结论与纯扫描逐字相同，且这一次确实读了全量日志。
- *  `makeState` 交回 undefined = 模拟"key 未落地"（stateOf 拿不到单元）。
- *  交回本次的两条结论与扫描次数，供各用例再钉自己那一条"为什么不可采信"。 */
-async function assertFallsBack(
+/** 不可采信侧的共同断言：证据不可判定（交交互确认）、不读任何会话事件夹具。 */
+async function assertIndeterminate(
   makeState: ((log: readonly SessionEvent[]) => unknown) | undefined,
-): Promise<{
-  projected: string | undefined;
-  scanned: string | undefined;
-  scans: { value: number };
-}> {
+): Promise<{ projected: string | undefined; scans: { value: number } }> {
   const log = evidenceLog();
-  const scanCtx = createMockCtx({ provideProjections: false });
-  applyPlugin(scanCtx);
-  const scanned = denyOf(scanCtx, guardExec("s-scan", log, { value: 0 }));
-
   const ctx = createMockCtx();
   applyPlugin(ctx);
   ctx.projections.fold.value = makeState === undefined ? undefined : () => makeState(log);
   await settle();
   const scans = { value: 0 };
-  const projected = denyOf(ctx, guardExec("s-proj", log, scans));
-
-  assert.equal(projected, scanned, "回退之后判定与迁移前逐字相同");
-  assert.ok(scans.value > 0, "不可采信 ⇒ 读全量日志，而不是拿半份台账下结论");
-  return { projected, scanned, scans };
+  const projected = retryIndeterminateOf(ctx, () => guardExec("s-proj", log, scans), scans);
+  return { projected, scans };
 }
 
-describe("w5 不可采信的状态一律回退扫描", () => {
-  it("stateOf 交回 undefined（key 未落地）⇒ 回退", async () => {
-    // 读侧对 undefined 本来就不给台账（不是"空台账"）：这是回退判据的第一条。
+describe("w5 不可采信的状态一律证据不可判定", () => {
+  it("stateOf 交回 undefined（key 未落地）⇒ 不可判定", async () => {
     assert.equal(asLedger(undefined), undefined, "注册表没这一项 ⇒ 没有可信台账");
-    const { projected, scans } = await assertFallsBack(undefined);
-    assert.equal(projected, undefined, "回退之后取证齐备的那串日志仍放行");
-    assert.equal(scans.value, 1, "回退只补一次全量倒扫，没有第二种读法掺进来");
+    await assertIndeterminate(undefined);
   });
 
-  it("回填形状不符（宿主漂移/坏缓存）⇒ 回退", async () => {
-    // schema 认不出的形状交回 undefined，与"空台账"（calls 为空数组）严格区分：
-    // 后者是可信的零证据，前者根本不能拿来下结论。
+  it("回填形状不符（宿主漂移/坏缓存）⇒ 不可判定", async () => {
     assert.equal(asLedger({ calls: "nope" }), undefined, "坏形状不可采信");
     assert.deepEqual(asLedger(foldLedger([]))?.calls, [], "空台账才是可信的零证据");
-    const { projected } = await assertFallsBack(() => ({ calls: "nope" }));
-    assert.equal(projected, undefined, "坏形状回退之后的结论与纯扫描一致（放行）");
+    await assertIndeterminate(() => ({ calls: "nope" }));
   });
 
-  it("台账被窗口或跳号作废（dropped）⇒ 回退", async () => {
-    // 同一份内容：dropped 为假时可信、置真即不可采信 ⇒ 回退钉的是那一位，不是台账内容。
+  it("台账被窗口或跳号作废（dropped）⇒ 不可判定", async () => {
     const trusted = asLedger(foldLedger(evidenceLog()));
     assert.notEqual(trusted, undefined, "未作废的台账本来可信（本用例的对照组）");
     assert.equal(
@@ -339,11 +302,10 @@ describe("w5 不可采信的状态一律回退扫描", () => {
       undefined,
       "dropped ⇒ 不作废的读法不适用",
     );
-    const { projected } = await assertFallsBack((log) => ({ ...foldLedger(log), dropped: true }));
-    assert.equal(projected, undefined, "作废台账回退之后的结论与纯扫描一致");
+    await assertIndeterminate((log) => ({ ...foldLedger(log), dropped: true }));
   });
 
-  it("投影与扫描的台账逐项同值时不会被上述门挡掉（自检）", async () => {
+  it("可信台账不会被上述门挡掉（自检）", async () => {
     const log = evidenceLog();
     const ctx = createMockCtx();
     applyPlugin(ctx);
@@ -356,10 +318,10 @@ describe("w5 不可采信的状态一律回退扫描", () => {
   });
 });
 
-describe("w5 注册的两种协议与卸载", () => {
-  it("新协议：等待后按 handle 读，已弃用的 stateOf 一次都不碰", async () => {
+describe("w5 注册与卸载", () => {
+  it("等待后按 handle 读，不再走已弃用的注册表 stateOf", async () => {
     const log = evidenceLog();
-    const ctx = createMockCtx({ protocol: "handle" });
+    const ctx = createMockCtx();
     applyPlugin(ctx);
     ctx.projections.fold.value = foldOf(log);
     await settle();
@@ -367,8 +329,7 @@ describe("w5 注册的两种协议与卸载", () => {
     const projected = denyOf(ctx, guardExec("s-handle", log, scans));
     assert.equal(projected, undefined, "取证齐备 ⇒ 放行");
     assert.equal(scans.value, 0, "handle 读口可用时不该回退扫描");
-    assert.equal(ctx.projections.reads.length, 0, "新版宿主上一次都不走已弃用的 stateOf");
-    assert.equal(ctx.projections.handleReads.length, 1, "读数走 handle.stateOf");
+    assert.equal(ctx.projections.handleReads.length, 1, HANDLE_READ);
   });
 
   it("交回**可调用**的 handle 仍按新协议读（分流看形状，不看可调用性，#123）", async () => {
@@ -399,25 +360,18 @@ describe("w5 注册的两种协议与卸载", () => {
     const projected = denyOf(ctx, guardExec("s-callable", log, scans));
     assert.equal(projected, undefined, "取证齐备 ⇒ 放行");
     assert.equal(scans.value, 0, "handle 读口可用时不该回退扫描");
-    assert.equal(ctx.projections.reads.length, 0, "已弃用的 registry.stateOf 一次都不碰");
-    assert.equal(handleReads.length, 1, "读数走 handle.stateOf");
+    assert.equal(handleReads.length, 1, HANDLE_READ);
   });
 
-  it("注册拒绝 ⇒ 不发布读口，整条判定回退扫描", async () => {
+  it("注册拒绝 ⇒ 不发布读口，取证不可判定", async () => {
     const log = evidenceLog();
     const ctx = createMockCtx({ outcome: "reject" });
     applyPlugin(ctx);
     ctx.projections.fold.value = foldOf(log);
     await settle();
     const scans = { value: 0 };
-    const projected = denyOf(ctx, guardExec("s-reject", log, scans));
-    assert.equal(projected, undefined, "注册失败与注册表缺席同档：回到扫描，结论不变");
-    assert.equal(scans.value, 1, "确实读了全量日志");
-    assert.equal(
-      ctx.projections.handleReads.length + ctx.projections.reads.length,
-      0,
-      "失效的读口一条都不许发布",
-    );
+    retryIndeterminateOf(ctx, () => guardExec("s-reject", log, scans), scans);
+    assert.equal(ctx.projections.handleReads.length, 0, "失效的读口一条都不许发布");
   });
 
   // 三种形状各挡一格：不是对象、缺 stateOf、缺 dispose。判据是"一份失效读口都不许发布"，
@@ -426,20 +380,18 @@ describe("w5 注册的两种协议与卸载", () => {
     ["不是对象", 42],
     ["缺 stateOf", {}],
     ["缺 dispose", { stateOf: (): number => 0 }],
-  ] as const)("注册交回第三种形状（%s）⇒ 不发布读口，回退扫描", async (_label, raw) => {
+  ] as const)("注册交回第三种形状（%s）⇒ 不发布读口，取证不可判定", async (_label, raw) => {
     const ctx = createMockCtx({ rawResult: raw });
     applyPlugin(ctx);
     await settle();
     const scans = { value: 0 };
-    denyOf(ctx, guardExec("s-weird", evidenceLog(), scans));
-    assert.equal(ctx.projections.reads.length, 0, "不该走旧读口");
+    retryIndeterminateOf(ctx, () => guardExec("s-weird", evidenceLog(), scans), scans);
     assert.equal(ctx.projections.handleReads.length, 0, "不该走 handle");
-    assert.ok(scans.value > 0, "应回退扫描");
   });
 
   it("卸载先撤对外读口再释放；释放后不再参与判定", async () => {
     const log = evidenceLog();
-    const ctx = createMockCtx({ protocol: "handle" });
+    const ctx = createMockCtx();
     applyPlugin(ctx);
     ctx.projections.fold.value = foldOf(log);
     await settle();
@@ -454,14 +406,13 @@ describe("w5 注册的两种协议与卸载", () => {
     disposeReadFace();
     assert.equal(ctx.projections.released, 1, "这一次注册被释放");
     const after = { value: 0 };
-    denyOf(ctx, guardExec("s-post", log, after));
+    retryIndeterminateOf(ctx, () => guardExec("s-post", log, after), after);
     assert.equal(ctx.projections.handleReads.length, 1, "卸载后不再走投影读口");
-    assert.ok(after.value > 0, "回到扫描");
   });
 
   it("注入回调把注册交回成 thenable：读口随回调兑现就位，不是后台挂上", async () => {
     const log = evidenceLog();
-    const ctx = createMockCtx({ protocol: "handle" });
+    const ctx = createMockCtx();
     applyPlugin(ctx);
     const [setup] = ctx.injectionResults;
     assert.equal(
@@ -472,9 +423,8 @@ describe("w5 注册的两种协议与卸载", () => {
     ctx.projections.fold.value = foldOf(log);
     // 兑现之前注册还在飞：这一格钉的是「读口不是提前发布的」，也是 `void` 写法回潮时唯一的红点。
     const early = { value: 0 };
-    denyOf(ctx, guardExec("s-early", log, early));
+    retryIndeterminateOf(ctx, () => guardExec("s-early", log, early), early);
     assert.equal(ctx.projections.handleReads.length, 0, "注册未兑现前不许走投影读口");
-    assert.ok(early.value > 0, "注册未兑现时回退扫描");
     await setup;
     const late = { value: 0 };
     denyOf(ctx, guardExec("s-late", log, late));
@@ -482,18 +432,17 @@ describe("w5 注册的两种协议与卸载", () => {
     assert.equal(late.value, 0, "兑现后不再扫全量日志");
   });
 
-  it("读口内部抛错 ⇒ 交回无台账并回退扫描，异常不冒进判定链", async () => {
+  it("读口内部抛错 ⇒ 交回无台账并取证不可判定，异常不冒进判定链", async () => {
     const log = evidenceLog();
-    const ctx = createMockCtx({ protocol: "handle" });
+    const ctx = createMockCtx();
     applyPlugin(ctx);
     ctx.projections.fold.value = () => {
       throw new Error("stateOf boom");
     };
     await settle();
     const scans = { value: 0 };
-    const verdict = denyOf(ctx, guardExec("s-throw", log, scans));
-    assert.equal(verdict, undefined, "读不到台账时按既有扫描结论走，不抛错");
-    assert.ok(scans.value > 0, "确实回退到全量日志");
+    const verdict = retryIndeterminateOf(ctx, () => guardExec("s-throw", log, scans), scans);
+    assert.equal(verdict, INDETERMINATE);
   });
 
   it("卸载 disposer 幂等，释放拒绝不逃出卸载链路", async () => {
@@ -509,7 +458,9 @@ describe("w5 注册的两种协议与卸载", () => {
     });
     applyPlugin(ctx);
     await settle();
-    const disposeReadFace = ctx.effects.at(-1);
+    const readFaceIndex = ctx.effectLabels.indexOf("danger-guard: tool-ledger reader");
+    assert.ok(readFaceIndex !== -1, "读面必须挂了一条带标签的 effect");
+    const disposeReadFace = ctx.effects[readFaceIndex];
     assert.ok(disposeReadFace !== undefined);
     disposeReadFace();
     disposeReadFace();
@@ -517,7 +468,7 @@ describe("w5 注册的两种协议与卸载", () => {
     assert.equal(disposed, 1, "重复调用不能二次释放");
   });
 
-  it("卸载收尾注册失败 ⇒ 撤下读口并释放，判定回退扫描", async () => {
+  it("卸载收尾注册失败 ⇒ 撤下读口并释放", async () => {
     let released = 0;
     let reader: ((session: unknown) => unknown) | undefined;
     const registry: ProjectionsRegistry = {
@@ -528,7 +479,6 @@ describe("w5 注册的两种协议与卸载", () => {
             released += 1;
           },
         }),
-      stateOf: (): unknown => undefined,
     };
     const face: LedgerReadFace = {
       publish: (value) => {

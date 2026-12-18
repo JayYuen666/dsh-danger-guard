@@ -26,6 +26,7 @@ import {
 } from "./fixtures/events.ts";
 // 事件类型与生产代码（host.ts）同源：官方判别联合由 shared 具名 re-export。
 import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/tool";
+import { mockProjectionsRegistry } from "./mock-projection.ts";
 
 /** locale 命名空间未注册（本文件的 mock 默认）→ 宿主按中文渲染，期望值即中文文案表。 */
 const INDETERMINATE_MESSAGE = MESSAGES.zh.indeterminate;
@@ -183,7 +184,7 @@ function makeWithLog(
   return (log, id = defaultId) => ({
     name: "edit",
     arguments: { file_path: target },
-    agent: { session: { id, snapshotEvents: () => log } },
+    agent: { session: { id, events: () => log } },
   });
 }
 
@@ -201,6 +202,10 @@ interface GuardCall {
 }
 
 interface MockCtx {
+  inject: (
+    deps: readonly string[],
+    activate: (child: Record<string, unknown>) => unknown,
+  ) => unknown;
   tools: {
     guard: (fn: (exec: Record<string, unknown>) => GuardResult) => () => void;
   };
@@ -265,6 +270,11 @@ function poke(config: Config, field: keyof Config, dirty: unknown): void {
 function createMockCtx(): MockCtx {
   const ctx: MockCtx = {
     guardInstalled: null,
+    inject(deps, activate) {
+      if (deps.includes("sessionProjections")) {
+        activate({ sessionProjections: mockProjectionsRegistry() });
+      }
+    },
     configured: [],
     // 该条目现在会注册一枚 Typert Remote 服务（`ctx.reflect.provide` 是它的注册路径，见
     // lib/stats-remote.ts）。真宿主里 `reflect` 恒在，手写 mock 里补一枚最小替身就够 ——
@@ -492,7 +502,7 @@ describe("danger-guard host 接线", () => {
       name: "edit",
       arguments: { file_path: "config" },
       // oxlint-disable-next-line eslint/no-inline-comments -- cross-platform-allow 必须与路径同行，扫描器按行读
-      environment: { id: "remote-1", cwd: "/home/x/.ssh" }, // cross-platform-allow: 远端执行世界 cwd
+      host: { id: "remote-1", cwd: "/home/x/.ssh" }, // cross-platform-allow: 远端执行宿主 cwd
     });
     assert.ok(remote !== undefined, "远端 cwd 下同一相对目标必须被拦");
     assert.match(remote, /\.ssh|密钥/u);
@@ -505,7 +515,7 @@ describe("danger-guard host 接线", () => {
     });
     assert.ok(r1 !== undefined);
     assert.match(r1, /import|引用/u);
-    // mock 的 session 无 snapshotEvents → 证据不可判定 → 交互式确认，而非放行
+    // mock 的 session 无 events → 证据不可判定 → 交互式确认，而非放行
     const r2 = ctx.guardInstalled!.fn({
       name: "edit",
       arguments: { file_path: fx(SRC_DIR, "main.rs") },
@@ -692,7 +702,7 @@ describe("danger-guard host 接线", () => {
 
   it("b9 接线：agent.session.id 隔离事实门记忆", () => {
     assert.ok(ctx.guardInstalled!.fn(sess("s1")) !== undefined, "s1 首拦");
-    // 强校验：mock 的 session 无 snapshotEvents → 证据不可判定 → 走交互式确认，
+    // 强校验：mock 的 session 无 events → 证据不可判定 → 走交互式确认，
     // 不再"重试即放行"。
     assert.equal(
       ctx.guardInstalled!.fn(sess("s1")),
@@ -968,7 +978,7 @@ const editOn = (
 ): Record<string, unknown> => ({
   name: "edit",
   arguments: { file_path: target, ...args },
-  agent: { session: { id, header: { cwd }, snapshotEvents: () => log } },
+  agent: { session: { id, header: { cwd }, events: () => log } },
 });
 
 describe("危险面闸门的入参防御（非字符串 / 非对象参数）", () => {
@@ -1002,7 +1012,7 @@ describe("危险面闸门的入参防御（非字符串 / 非对象参数）", (
       name: "read",
       arguments: { file_path: fx(".ssh", "id_rsa") },
       signal: new AbortController().signal,
-      agent: { session: { id: "s-read", header: { cwd: FIXTURE_ROOT }, snapshotEvents: () => [] } },
+      agent: { session: { id: "s-read", header: { cwd: FIXTURE_ROOT }, events: () => [] } },
     };
     assert.equal(ctx.guardInstalled!.fn(exec), undefined, "纯读取的 guard 不再硬拒");
     const decision = await preExecuteOf(ctx, exec);
@@ -1153,7 +1163,7 @@ describe("取证档位：sigChanged / riskyPath / creatable 三个升档信号",
         file_text: "export const x = 1;\n",
       },
       agent: {
-        session: { id: "sre-create", header: { cwd: FIXTURE_ROOT }, snapshotEvents: () => [] },
+        session: { id: "sre-create", header: { cwd: FIXTURE_ROOT }, events: () => [] },
       },
     });
     assert.ok(denied !== undefined);
@@ -1669,7 +1679,7 @@ async function makeTarget(): Promise<{
 const readExec = (file: string, dir: string): Record<string, unknown> => ({
   name: "read",
   arguments: { file_path: file },
-  agent: { session: { id: "sess-C", header: { cwd: dir }, snapshotEvents: () => [] } },
+  agent: { session: { id: "sess-C", header: { cwd: dir }, events: () => [] } },
 });
 
 describe("事实门配额与外部改动水位（host 级）", () => {
@@ -1783,7 +1793,7 @@ describe("read 时点基线：外部改动检测的首次评估盲区闭合", ()
       const viewExec: Record<string, unknown> = {
         name: "str_replace_editor",
         arguments: { command: "view", path: file },
-        agent: { session: { id: "sess-C", header: { cwd: dir }, snapshotEvents: () => [] } },
+        agent: { session: { id: "sess-C", header: { cwd: dir }, events: () => [] } },
       };
       assert.equal(await readOnce(ctx, viewExec), undefined, "view 照常放行");
       await utimes(file, 2_000_000_000, 2_000_000_000);
@@ -1871,7 +1881,7 @@ describe("台账键形与写入文本提取（取证链的两个内部投影）"
       const exec = {
         name: "edit",
         arguments: { file_path: fx(SRC_DIR, "id.ts") },
-        agent: { session: { id, header: { cwd: FIXTURE_ROOT }, snapshotEvents: () => [] } },
+        agent: { session: { id, header: { cwd: FIXTURE_ROOT }, events: () => [] } },
       };
       assert.ok(ctx.guardInstalled!.fn(exec) !== undefined, "空证据 → 首次编辑必拦");
     });
@@ -1911,7 +1921,7 @@ describe("台账键形与写入文本提取（取证链的两个内部投影）"
     const exec = {
       name: "edit",
       arguments: { file_path: target },
-      agent: { session: { id: "wt", header: { cwd: FIXTURE_ROOT }, snapshotEvents: () => log } },
+      agent: { session: { id: "wt", header: { cwd: FIXTURE_ROOT }, events: () => log } },
     };
     // 自己刚写过该文件 → 新鲜度自证成立，不再反复过门。
     assert.equal(ctx.guardInstalled!.fn(exec), undefined, "本会话自写后编辑应放行");
@@ -1940,10 +1950,10 @@ describe("宿主事件契约漂移时的降级（取证器的四类非预期形�
     applyPlugin(ctx);
   });
 
-  it("snapshotEvents 返回非数组 → 按『无法判定』走交互确认，绝不 fail-open", () => {
+  it("events 返回非数组 → 按『无法判定』走交互确认，绝不 fail-open", () => {
     // 契约写的是返回事件数组，但宿主版本漂移/自定义 session 实现可能返回 null/字符串。
     // 这时"没有证据"≠"证据齐备"：首拒给行动清单，重试落到 indeterminate 让模型请用户
-    // 拍板（与"会话根本没有 snapshotEvents"同一降级路径，绝不放行）。
+    // 拍板（与"会话根本没有 events"同一降级路径，绝不放行）。
     for (const shape of ["not-an-array", null, undefined, 42] as const) {
       const exec = {
         name: "edit",
@@ -1952,7 +1962,7 @@ describe("宿主事件契约漂移时的降级（取证器的四类非预期形�
           session: {
             id: `bad-evs-${String(shape)}`,
             header: { cwd: FIXTURE_ROOT },
-            snapshotEvents: () => shape,
+            events: () => shape,
           },
         },
       };
@@ -1960,7 +1970,7 @@ describe("宿主事件契约漂移时的降级（取证器的四类非预期形�
       assert.equal(
         ctx.guardInstalled!.fn(exec),
         INDETERMINATE_MESSAGE,
-        `snapshotEvents 返回 ${String(shape)} 时不可自动判定`,
+        `events 返回 ${String(shape)} 时不可自动判定`,
       );
     }
   });
@@ -2117,7 +2127,7 @@ describe("文案语言随官方 locale 偏好", () => {
     const gate = host.guardInstalled!.fn({
       name: "edit",
       arguments: { file_path: fx(SRC_DIR, "lang.ts") },
-      agent: { session: { id: "s-lang", snapshotEvents: () => [] } },
+      agent: { session: { id: "s-lang", events: () => [] } },
     });
     assert.match(gate ?? "", /Gather the facts before editing/u, "取证清单头部");
     assert.match(gate ?? "", /lang\.ts/u, "清单仍落到目标文件名");
@@ -2161,7 +2171,7 @@ const rmrfOf = (ctx: MockCtx, target: string): string | undefined =>
   ctx.guardInstalled!.fn({
     name: "bash",
     arguments: { command: `rm -rf ${target}` },
-    agent: { session: { id: "s-1", header: { cwd: SANDBOX_WORKSPACE }, snapshotEvents: () => [] } },
+    agent: { session: { id: "s-1", header: { cwd: SANDBOX_WORKSPACE }, events: () => [] } },
   });
 
 /** 一次带显式 `sandbox_permissions` 的 `rm -rf <target>` 的 guard 结论。 */
@@ -2169,7 +2179,7 @@ const rmrfWithModeOf = (ctx: MockCtx, target: string, mode: string): string | un
   ctx.guardInstalled!.fn({
     name: "bash",
     arguments: { command: `rm -rf ${target}`, sandbox_permissions: mode },
-    agent: { session: { id: "s-1", header: { cwd: SANDBOX_WORKSPACE }, snapshotEvents: () => [] } },
+    agent: { session: { id: "s-1", header: { cwd: SANDBOX_WORKSPACE }, events: () => [] } },
   });
 
 /** 装一台"可选宿主服务已装配"的 mock（缺省空表 = 没装沙箱）。 */
@@ -2260,7 +2270,7 @@ describe("沙箱对齐：rmrf 的让路判据按宿主的能力清单走", () =>
       name: "bash",
       arguments: { command: "git commit --no-verify -m x" },
       agent: {
-        session: { id: "s-1", header: { cwd: FIXTURE_ROOT }, snapshotEvents: () => [] },
+        session: { id: "s-1", header: { cwd: FIXTURE_ROOT }, events: () => [] },
       },
     });
     assert.ok(denied?.startsWith(MESSAGES.zh.noVerify) === true, `noVerify 不该让路：${denied}`);
@@ -2326,7 +2336,7 @@ const bashOf = (ctx: MockCtx, command: string): string | undefined =>
     name: "bash",
     arguments: { command },
     agent: {
-      session: { id: "s-1", header: { cwd: SANDBOX_WORKSPACE }, snapshotEvents: () => [] },
+      session: { id: "s-1", header: { cwd: SANDBOX_WORKSPACE }, events: () => [] },
     },
   });
 
@@ -2336,7 +2346,7 @@ const readGateExec = (filePath: string): Record<string, unknown> => ({
   arguments: { file_path: filePath },
   signal: new AbortController().signal,
   agent: {
-    session: { id: "s-read", header: { cwd: SANDBOX_WORKSPACE }, snapshotEvents: () => [] },
+    session: { id: "s-read", header: { cwd: SANDBOX_WORKSPACE }, events: () => [] },
   },
 });
 
@@ -2346,7 +2356,7 @@ const terminalOf = (ctx: MockCtx, args: Record<string, unknown>): string | undef
     name: "terminal_send",
     arguments: { sessionId: "t-1", ...args },
     agent: {
-      session: { id: "s-terminal", header: { cwd: SANDBOX_WORKSPACE }, snapshotEvents: () => [] },
+      session: { id: "s-terminal", header: { cwd: SANDBOX_WORKSPACE }, events: () => [] },
     },
   });
 
@@ -2429,7 +2439,7 @@ describe("按权限档位分叉：预设驱动判定", () => {
         session: {
           id: "s-nested-equal",
           header: { cwd: SANDBOX_WORKSPACE },
-          snapshotEvents: () => [],
+          events: () => [],
         },
       },
     };
@@ -2452,7 +2462,7 @@ describe("按权限档位分叉：预设驱动判定", () => {
         session: {
           id: "s-nested-wider",
           header: { cwd: SANDBOX_WORKSPACE },
-          snapshotEvents: () => [],
+          events: () => [],
         },
       },
     };
@@ -2519,7 +2529,7 @@ describe("按权限档位分叉：预设驱动判定", () => {
         session: {
           id: "s-terminal-ask",
           header: { cwd: SANDBOX_WORKSPACE },
-          snapshotEvents: () => [],
+          events: () => [],
         },
       },
     };
@@ -2562,7 +2572,7 @@ describe("按权限档位分叉：重复命中去重（同一动作只打扰一�
       arguments: { command: RESET_HARD_COMMAND },
       signal: new AbortController().signal,
       agent: {
-        session: { id: "s-dedup", header: { cwd: SANDBOX_WORKSPACE }, snapshotEvents: () => [] },
+        session: { id: "s-dedup", header: { cwd: SANDBOX_WORKSPACE }, events: () => [] },
       },
     };
     // mock 的监听器类型只声明一位实参（真实宿主是 `(exec, next)` 瀑布），所以按官方签名
@@ -2644,7 +2654,7 @@ describe("串行命令不漏判：前段在本档放行时，后段仍要被判�
         session: {
           id: "s-covered-ask",
           header: { cwd: SANDBOX_WORKSPACE },
-          snapshotEvents: () => [],
+          events: () => [],
         },
       },
     };
